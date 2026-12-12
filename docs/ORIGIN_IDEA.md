@@ -109,7 +109,7 @@ If you want to prototype or pitch this as a real emergency feature, there are tw
 
 #### **Path A: Pure Smartphone App (Using Bluetooth 5 Coded PHY)**
 
-> * **Android Support:** Android 8.0+ natively supports ADVERTISE\_MODE\_LOW\_POWER with PHY\_LE\_CODED (S=8, 125 kbps), which quadruples the range of standard BLE without draining the battery. *(Note: iOS restricts third-party apps from broadcasting custom Coded PHY advertisements)*  
+> * **Android Support:** Android 8.0+ natively supports ADVERTISE\_MODE\_LOW\_POWER with PHY\_LE\_CODED (S=8, 125 kbps), which quadruples the range of standard BLE without draining the battery. *(Note: iOS restricts third-party apps from broadcasting custom Coded PHY advertisements).*  
 > * **The Use Case:** When a phone enters "Emergency Beacon Mode" (or drops below 3% battery), it shuts off cellular/Wi-Fi/screen and pulses an encrypted Coded PHY SOS packet containing its last known GPS coordinates. Any nearby rescue phone or drone scanning in Coded PHY mode picks it up from **500 m – 1.5 km away**—10x to 30x farther than standard Apple Find My.
 
 #### **Path B: Hardware \+ Phone Hybrid (The Real Rescue Upgrade)**
@@ -186,14 +186,14 @@ In Bluetooth 5, standard 30m devices operate on **LE 1M PHY** (1 Mbps, no error 
 By splitting the roles asymmetrically, you get maximum survival time on the dying phone and near-zero battery impact on everyday phones:
 
 > 1. **The Stranded / Low-Battery Phone (TX Only — Coded PHY S=8):**  
->    * **Trigger:** User hits SOS, or battery drops into emergency reserve (\<3%) with no cell network.  
->    * **Action:** Kills screen, Wi-Fi, and cellular. Fires a tiny **30-byte Extended Advertising packet** (containing encrypted device ID \+ last known GPS coordinates) on PHY\_LE\_CODED (S=8) every 10–15 seconds.  
->    * **Battery Cost:** Near zero (\~0.01% duty cycle), lasting **24–72 hours** on fumes.  
+   * **Trigger:** User hits SOS, or battery drops into emergency reserve (\<3%) with no cell network.  
+   * **Action:** Kills screen, Wi-Fi, and cellular. Fires a tiny **30-byte Extended Advertising packet** (containing encrypted device ID \+ last known GPS coordinates) on PHY\_LE\_CODED (S=8) every 10–15 seconds.  
+   * **Battery Cost:** Near zero (\~0.01% duty cycle), lasting **24–72 hours** on fumes.  
 > 2. **Everyday Healthy Phones (Passive RX — Low-Power Dual-PHY Scan):**  
->    * **Action:** Runs normal background Find My scanning (SCAN\_MODE\_LOW\_POWER \+ PHY\_LE\_ALL\_SUPPORTED).  
->    * **Range Gain:** Because the stranded phone's signal has 8x redundancy (FEC) and \~12 dB better link budget, a healthy phone passing by on a highway, trail, or neighboring village up to **1–1.5 km away** catches the SOS packet and silently relays the GPS coordinates to the cloud over its own cellular connection.  
+   * **Action:** Runs normal background Find My scanning (SCAN\_MODE\_LOW\_POWER \+ PHY\_LE\_ALL\_SUPPORTED).  
+   * **Range Gain:** Because the stranded phone's signal has 8x redundancy (FEC) and \~12 dB better link budget, a healthy phone passing by on a highway, trail, or neighboring village up to **1–1.5 km away** catches the SOS packet and silently relays the GPS coordinates to the cloud over its own cellular connection.  
 > 3. **Dedicated Search & Rescue / Drone Mode (Active RX — High-Duty Coded PHY):**  
->    * If a rescue team or drone enters the area, their app switches to SCAN\_MODE\_LOW\_LATENCY locked onto PHY\_LE\_CODED, sweeping the area continuously to pinpoint the exact signal strength (RSSI) from kilometers out.
+   * If a rescue team or drone enters the area, their app switches to SCAN\_MODE\_LOW\_LATENCY locked onto PHY\_LE\_CODED, sweeping the area continuously to pinpoint the exact signal strength (RSSI) from kilometers out.
 
 ### **The One Practical Catch to Watch Out For**
 
@@ -222,18 +222,18 @@ To make your prototype undeniable and your pitch bulletproof for official review
 You only need two Android phones (Android 8.0+ with Bluetooth 5.0+ hardware) to prove the range jump in the real world:
 
 > * **Transmitter App (Stranded / Low-Battery Mode):**  
->   * Use BluetoothLeAdvertiser.startAdvertisingSet() with AdvertisingSetParameters:  
->     * setLegacyMode(false) (required for Extended Advertising).  
->     * setPrimaryPhy(BluetoothDevice.PHY\_LE\_CODED) and setSecondaryPhy(BluetoothDevice.PHY\_LE\_CODED).  
->     * setTxPowerLevel(AdvertisingSetParameters.TX\_POWER\_HIGH).  
->     * setInterval(AdvertisingSetParameters.INTERVAL\_MAX) (\~1.28 seconds, or trigger a timer every 10–15 seconds to prove ultra-low duty cycle).  
->   * Pack a tiny payload (\~25 bytes): a custom 16-bit Service UUID \+ compressed GPS coordinates (8 bytes) \+ battery level (1 byte) \+ SOS flag.  
+  * Use BluetoothLeAdvertiser.startAdvertisingSet() with AdvertisingSetParameters:  
+    * setLegacyMode(false) (required for Extended Advertising).  
+    * setPrimaryPhy(BluetoothDevice.PHY\_LE\_CODED) and setSecondaryPhy(BluetoothDevice.PHY\_LE\_CODED).  
+    * setTxPowerLevel(AdvertisingSetParameters.TX\_POWER\_HIGH).  
+    * setInterval(AdvertisingSetParameters.INTERVAL\_MAX) (\~1.28 seconds, or trigger a timer every 10–15 seconds to prove ultra-low duty cycle).  
+  * Pack a tiny payload (\~25 bytes): a custom 16-bit Service UUID \+ compressed GPS coordinates (8 bytes) \+ battery level (1 byte) \+ SOS flag.  
 > * **Receiver App (Healthy Passerby / Rescuer Mode):**  
->   * Use BluetoothLeScanner.startScan() with ScanSettings:  
->     * setLegacy(false)  
->     * setPhy(ScanSettings.PHY\_LE\_ALL\_SUPPORTED)  
->     * setScanMode(ScanSettings.SCAN\_MODE\_LOW\_POWER) (to prove passive everyday scanning works) and a toggle for SCAN\_MODE\_LOW\_LATENCY (for active search & rescue).  
->   * Log the **RSSI (signal strength)** alongside GPS distance between the two phones.
+  * Use BluetoothLeScanner.startScan() with ScanSettings:  
+    * setLegacy(false)  
+    * setPhy(ScanSettings.PHY\_LE\_ALL\_SUPPORTED)  
+    * setScanMode(ScanSettings.SCAN\_MODE\_LOW\_POWER) (to prove passive everyday scanning works) and a toggle for SCAN\_MODE\_LOW\_LATENCY (for active search & rescue).  
+  * Log the **RSSI (signal strength)** alongside GPS distance between the two phones.
 
 ### **2\. The Field Benchmark (Your Hard Evidence)**
 
@@ -254,3 +254,4 @@ When presenting this to platform teams (like Google's Android/Find My Device tea
 If you want, I can write the exact Kotlin boilerplate for the AdvertisingSetParameters transmitter and PHY\_LE\_ALL\_SUPPORTED scanner so you can compile and field-test the APK right away.
 
 ---
+

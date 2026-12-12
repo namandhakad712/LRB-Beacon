@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LRB font system — two families, five steps:
+     SANS (Material default) for navigation/labels: medium weight marks
+       hierarchy levels; MONOSPACE for every value that enters a CSV or the
+       paper (dBm, counters, coordinates) — digits align, machine truth is
+       visually distinct from human labels. Sizes step: 26 → 16 → 14 → 12 → 13mono → 11mono. -->
+<resources>
+    <style name="TextAppearance.LRB.Title" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="fontFamily">sans-serif-medium</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textSize">26sp</item>
+        <item name="android:letterSpacing">0.01</item>
+        <item name="android:textColor">@color/lrb_text_primary</item>
+    </style>
+
+    <style name="TextAppearance.LRB.Subtitle" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/lrb_text_secondary</item>
+    </style>
+
+    <style name="TextAppearance.LRB.SectionTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:letterSpacing">0.02</item>
+        <item name="android:textColor">@color/lrb_text_primary</item>
+    </style>
+
+    <style name="TextAppearance.LRB.Label" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.04</item>
+        <item name="android:textColor">@color/lrb_text_secondary</item>
+    </style>
+
+    <style name="TextAppearance.LRB.Mono" parent="TextAppearance.Material3.BodyMedium">
+        <item name="fontFamily">monospace</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:lineHeight">18sp</item>
+        <item name="android:textColor">@color/lrb_text_primary</item>
+    </style>
+
+    <style name="TextAppearance.LRB.MonoSmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="fontFamily">monospace</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:lineHeight">15sp</item>
+        <item name="android:textColor">@color/lrb_text_secondary</item>
+    </style>
+
+    <!-- Elevated section card: one token surface for the whole instrument -->
+    <style name="Widget.LRB.Card" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardBackgroundColor">@color/lrb_surface</item>
+        <item name="cardCornerRadius">@dimen/lrb_radius_card</item>
+        <item name="cardElevation">1dp</item>
+        <item name="contentPadding">@dimen/lrb_space_md</item>
+    </style>
+</resources>

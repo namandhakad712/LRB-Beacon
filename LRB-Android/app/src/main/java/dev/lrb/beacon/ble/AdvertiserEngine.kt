@@ -9,6 +9,7 @@ import android.bluetooth.le.BluetoothLeAdvertiser
 import android.os.Handler
 import android.os.Looper
 import dev.lrb.beacon.EngineHub
+import kotlinx.coroutines.launch
 import dev.lrb.beacon.core.CryptoEngine
 import dev.lrb.beacon.core.DeviceIdentity
 import dev.lrb.beacon.core.LinkMath
@@ -44,7 +45,8 @@ class AdvertiserEngine(
         val mode: Int,                 // LrbPayload.MODE_*
         val sos: Boolean,
         val message: String,
-        val encrypt: Boolean
+        val encrypt: Boolean,
+        val txDbm: Int = AdvertisingSetParameters.TX_POWER_HIGH // REQUESTED dBm; stack clamps, reported value is logged
     )
 
     private var advertiser: BluetoothLeAdvertiser? = null
@@ -134,7 +136,7 @@ class AdvertiserEngine(
         } else {
             LrbPayload.buildExtended(dev, s, battPct, c.phy, c.mode, gpsValid, c.encrypt,
                 fix?.lat, fix?.lon, fix?.altM, kmh(fix?.speedMps), fix?.headingDeg,
-                fix?.ageS(), now, c.message, c.intervalMs)
+                fix?.ageS, now, c.message, c.intervalMs)
         }
 
         val data = AdvertiseData.Builder()
@@ -152,7 +154,7 @@ class AdvertiserEngine(
                     .setScannable(false)
                     .setIncludeTxPower(true)
                     .setInterval(intervalUnits(c.intervalMs))
-                    .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH)
+                    .setTxPowerLevel(c.txDbm)
                     .apply {
                         if (!c.legacyMode) {
                             val p = if (c.phy == LrbPayload.PHY_CODED_S2 ||
@@ -179,12 +181,17 @@ class AdvertiserEngine(
         val duty = LinkMath.dutyCycle(air, c.intervalMs.toDouble())
         EngineHub.txCount.value = EngineHub.txCount.value + 1
         EngineHub.lastSeq.value = s
-        store.writeAdv(
-            csvRow(System.currentTimeMillis(), System.currentTimeMillis(), s, c.phy, c.intervalMs,
-                payload.size, AdvertisingSetParameters.TX_POWER_HIGH, reportedTxDbm,
-                battPct ?: -1, batt?.batteryMv ?: -1, gpsValid, fix?.lat, fix?.lon, fix?.altM,
-                kmh(fix?.speedMps), fix?.headingDeg, fix?.ageS(), c.encrypt, c.mode, air, duty)
-        )
+        // CSV append off the main handler — at the 100 ms walk-test cadence this
+        // is 10 flushes/s and must never jank the UI thread (order is recovered
+        // from seq, so out-of-order appends are harmless).
+        EngineHub.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            store.writeAdv(
+                csvRow(System.currentTimeMillis(), System.currentTimeMillis(), s, c.phy, c.intervalMs,
+                    payload.size, c.txDbm, reportedTxDbm,
+                    battPct ?: -1, batt?.batteryMv ?: -1, gpsValid, fix?.lat, fix?.lon, fix?.altM,
+                    kmh(fix?.speedMps), fix?.headingDeg, fix?.ageS, c.encrypt, c.mode, air, duty)
+            )
+        }
     }
 
     private fun kmh(mps: Double?): Int? = mps?.let { (it * 3.6).toInt() }

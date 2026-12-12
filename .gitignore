@@ -17,6 +17,11 @@ __pycache__/
 .venv/
 venv/
 
+# LRB build outputs (binaries ship via GitHub Releases, not git)
+dist/
+lrb_pkg/
+lrb_pkg2/
+
 # LRB field-session outputs (never commit raw campaign data)
 sessions/
 lrb_win_*/

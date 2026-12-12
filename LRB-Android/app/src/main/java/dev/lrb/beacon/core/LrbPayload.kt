@@ -77,6 +77,11 @@ object LrbPayload {
         return crc
     }
 
+    /** Defensive lookup: the wire holds a 4-bit index (0..15) but the table has 12
+     *  entries — never throw inside parse() on a hostile/CRC-valid frame. */
+    private fun intervalIdxOf(flags: Int): Int =
+        ((flags shr 3) and 0xF).coerceIn(0, INTERVAL_TABLE_MS.size - 1)
+
     fun intervalIndexFor(intervalMs: Int): Int {
         var best = 0
         var bestD = Int.MAX_VALUE
@@ -171,7 +176,7 @@ object LrbPayload {
             return Frame(
                 "legacy", (b2 shr 4) and 0xF, (b2 shr 2) and 0x3, b2 and 0x3, flags,
                 gpsValid, flags and FLAG_ENC != 0, flags and FLAG_BATT_CRITICAL != 0,
-                (flags shr 3) and 0xF, INTERVAL_TABLE_MS[(flags shr 3) and 0xF],
+                intervalIdxOf(flags), INTERVAL_TABLE_MS[intervalIdxOf(flags)],
                 hex(raw, 4, 12), u16(raw, 12), raw[14].toInt() and 0xFF,
                 if (gpsValid) latI / 1e7 else null, if (gpsValid) lonI / 1e7 else null,
                 if (gpsValid && altI != 32767) altI.toDouble() else null,
@@ -190,7 +195,7 @@ object LrbPayload {
             return Frame(
                 "extended", (b2 shr 4) and 0xF, (b2 shr 2) and 0x3, b2 and 0x3, flags,
                 gpsValid, flags and FLAG_ENC != 0, flags and FLAG_BATT_CRITICAL != 0,
-                (flags shr 3) and 0xF, INTERVAL_TABLE_MS[(flags shr 3) and 0xF],
+                intervalIdxOf(flags), INTERVAL_TABLE_MS[intervalIdxOf(flags)],
                 hex(raw, 4, 12), u16(raw, 12), raw[14].toInt() and 0xFF,
                 if (gpsValid) latI / 1e7 else null, if (gpsValid) lonI / 1e7 else null,
                 if (gpsValid && altI != 32767) altI.toDouble() else null,
@@ -227,7 +232,7 @@ object LrbPayload {
         val v1 = hexOf(buildLegacy(dev, 1, 76, PHY_CODED_S8, MODE_SOS, true, false,
             12.9715987, 77.5945627, 920.0, 3, 10000))
         val v2 = hexOf(buildExtended(dev, 1, null, PHY_CODED_S8, MODE_SOS, false, false,
-            null, null, null, null, null, null, 1765500000L, "", 100))
+            null, null, null, 3, 90.0, 2, 1765500000L, "", 100))
         return v0 == V0_EXT && v1 == V1_LEG && v2 == V2_EXT &&
             parse(dev) == null && selfTestParse(v0)
     }

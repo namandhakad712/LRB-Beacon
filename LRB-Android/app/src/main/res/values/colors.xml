@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LRB instrument palette — LIGHT.
+     Psychology: instrument blue = signal/trust (primary actions),
+     green→amber→orange→red = RSSI quality gradient (universally read
+     as signal health), amber = attention without alarm.
+     Data identity: LE 1M = #0077BB, Coded S=8 = #EE7733 — the SAME hues as
+     the paper figures (charts palette), so app and paper read as one system. -->
+<resources>
+    <color name="lrb_bg">#F4F5F7</color>
+    <color name="lrb_surface">#FFFFFF</color>
+    <color name="lrb_surface_alt">#EDF0F4</color>
+    <color name="lrb_chart_bg">#FAFBFC</color>
+
+    <color name="lrb_text_primary">#17191C</color>
+    <color name="lrb_text_secondary">#5B6470</color>
+    <color name="lrb_text_faint">#8A929D</color>
+
+    <color name="lrb_primary">#1976D2</color>
+    <color name="lrb_on_primary">#FFFFFF</color>
+
+    <!-- data identity (constant across light/dark) -->
+    <color name="lrb_phy_1m">#0077BB</color>
+    <color name="lrb_phy_coded">#EE7733</color>
+    <color name="lrb_phy_s2">#009988</color>
+
+    <!-- signal health gradient -->
+    <color name="lrb_ok">#2E7D32</color>
+    <color name="lrb_good">#1976D2</color>
+    <color name="lrb_warn">#F9A825</color>
+    <color name="lrb_weak">#EF6C00</color>
+    <color name="lrb_danger">#C62828</color>
+
+    <!-- chart chrome -->
+    <color name="lrb_grid">#33888888</color>
+    <color name="lrb_track">#1E888888</color>
+
+    <!-- launcher brand (constant) -->
+    <color name="lrb_launcher_bg">#10263A</color>
+</resources>

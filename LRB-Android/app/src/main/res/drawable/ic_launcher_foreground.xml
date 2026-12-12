@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LRB launcher glyph: beacon dot + two broadcast waves (adaptive-icon
+     foreground; safe zone = center 66dp of the 108dp canvas). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- outer wave r=30, inner wave r=18, both centered on (54,64) -->
+    <path
+        android:pathData="M32.8,42.8 A30,30 0 0 1 75.2,42.8"
+        android:strokeColor="#B3FFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M41.3,51.3 A18,18 0 0 1 66.7,51.3"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- beacon dot in the coded-PHY orange -->
+    <path
+        android:pathData="M54,64 m-7,0 a7,7 0 1 0 14,0 a7,7 0 1 0 -14,0"
+        android:fillColor="#EE7733" />
+</vector>

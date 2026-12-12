@@ -78,7 +78,7 @@ class ScannerEngine(
         }
 
         override fun onScanFailed(errorCode: Int) {
-            EngineHub.appendLog("scan FAILED code=$errorCode ($errorCodeName(errorCode))")
+            EngineHub.appendLog("scan FAILED code=$errorCode (${errorCodeName(errorCode)})")
             running.set(false)
             EngineHub.rxRunning.value = false
         }
@@ -175,8 +175,8 @@ class ScannerEngine(
         EngineHub.prr.value = if (st.count > 0) st.countNoDup.toDouble() / st.count else 0.0
         val ci = LinkMath.wilson95(st.countNoDup.toInt(), st.count.toInt())
         EngineHub.prrCi.value = ci
-        EngineHub.chartSeries.value = EngineHub.chartSeries.value +
-            Triple(unixMs, result.rssi, result.primaryPhy)
+        EngineHub.chartSeries.value = (EngineHub.chartSeries.value +
+            Triple(unixMs, result.rssi, result.primaryPhy)).takeLast(600)
         EngineHub.senderLines.value = senders.map { (id, s) ->
             val ciL = LinkMath.wilson95(s.countNoDup.toInt(), s.count.toInt())
             "$id pkts=${s.count} uniq=${s.countNoDup} miss=${s.missed} " +
@@ -220,7 +220,7 @@ class ScannerEngine(
         android.bluetooth.BluetoothDevice.PHY_LE_1M -> "LE_1M"
         android.bluetooth.BluetoothDevice.PHY_LE_2M -> "LE_2M"
         android.bluetooth.BluetoothDevice.PHY_LE_CODED -> "CODED"
-        android.bluetooth.BluetoothDevice.PHY_UNUSED -> "UNUSED"
+        android.bluetooth.le.ScanResult.PHY_UNUSED -> "UNUSED"
         else -> "PHY_$p"
     }
 

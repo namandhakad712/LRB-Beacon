@@ -17,7 +17,7 @@ spinner options and defaults below are exactly the ones the app implements.
 
 ## 1. Install & first launch
 
-1. Build the APK (Android Studio → Run) and install on both phones.
+1. Install the APK — either sideload the release artifact (`LRB-Beacon-debug.apk` from GitHub Releases, debug-signed) or build from source (Android Studio → Run) — on both phones.
 2. On first launch the app requests, in one dialog flow:
    `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`, `ACCESS_FINE_LOCATION`, `WAKE_LOCK`
    (+ `BLUETOOTH_SCAN` on Android 12+, `POST_NOTIFICATIONS` on 13+, legacy
@@ -39,10 +39,12 @@ spinner options and defaults below are exactly the ones the app implements.
 
 | Control | Options (exact app strings) | Guidance |
 |---|---|---|
+| FIELD PRESET card | `Open-Sky Baseline (LOS)` · `Urban Canyon (NLOS)` · `Forest / Foliage (canopy)` · `Indoor Multi-Wall (NLOS)` · `Walk-Away Range Test (LE 1M)` · `SOS Endurance (stranded profile)` · `Laptop Ground-Station Link` · `Custom — manual experiment design` | One tap applies PHY, interval, TX power, scan posture and the PL0/n priors to BOTH TX and RX, with the scientific rationale shown under the spinner (`docs/PRESETS.md`). `Custom` keeps full manual control. |
 | PHY spinner | `EXT LE 1M (baseline)` · `EXT CODED (S per controller) — record nibble S8` · `EXT CODED — record nibble S2` | For range tests pick CODED — the nibble is what the paper analyses; the controller may still choose S=2 vs S=8 internally (logged honestly as claimed-vs-received PHY) |
-| Interval spinner | `100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 15000, 30000, 60000 ms` | 10000 ms is the paper's default (0.013 % duty for a ~2 ms S=8 burst); use 100–1000 ms only for short bench tests |
+| TX power spinner | `+20 dBm (research radios only)` · `+10 dBm` · `+1 dBm (phone default · TX_POWER_HIGH)` · `-7 dBm` · `-15 dBm` · `-21 dBm` | The value is REQUESTED — the controller clamps, and the stack-reported dBm is logged per packet (`tx_setting_dbm` vs `reported_tx_dbm`) |
+| Interval spinner | `100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 15000, 30000, 60000 ms` | 10000 ms is the paper's default (≈0.04 % duty for a SOS-size S=8 burst); use 100–1000 ms only for short bench tests |
 | SOS message | ≤ 40 chars (extended frames only) | e.g. `SOS FIELD01` — appears in `scan_events.csv` on the receiver |
-| Buttons | `START TX (extended)` — runs your spinner config · `START TX (legacy 1M)` — 27-byte legacy frame, Find-My-like baseline | Legacy ignores the PHY spinner (always 1M) |
+| Buttons | `START TX · EXTENDED` — runs your spinner config · `START TX · LEGACY 1M` — 27-byte legacy frame, Find-My-like baseline | Legacy ignores the PHY spinner (always 1M) |
 
 On start, the live stats line shows `TX:<count> seq=<n>`; the notification shows packet count.
 
@@ -63,12 +65,12 @@ The stats line becomes `RX uniq=<a>/<b> PRR=… CI=[lo,hi] RSSI=…dBm d=…m` w
 1. **Bench sanity (10 m):** TX + RX running, confirm `PRR ≈ 1.0`, RSSI ≈ −60…−75 dBm, `payload selftest=true` on both.
 2. **Walk-away:** leave the RX phone fixed; carry the TX phone away in a straight line. At each distance stop, type a label (e.g. `200m`) in the marker field on the **RX** phone and press **MARK** — this writes `markers.csv` with the current GPS so the analysis can bin packets by true distance.
 3. **Runs per condition:** for the paper, repeat per PHY condition (baseline 1M legacy vs extended Coded) with ≥ 100 packets per distance bin (use 1000–2000 ms intervals for enough samples in reasonable time).
-4. Watch the live chart: the RSSI polyline switches colour per received PHY, and the bottom strip tracks PRR. Expect RSSI to fall ~10·n dB per decade of distance (n≈2.0–3.0 outdoor).
+4. Watch the live instrument: the **signal meter** shows RSSI against the −96 / −103 dBm silicon-floor ticks with a pulse on every unique packet, the chart draws the RSSI polyline colour-switched per received PHY, and the bottom strip tracks PRR. Expect RSSI to fall ~10·n dB per decade of distance (n≈2.0–3.0 outdoor).
 5. **STOP ALL** when done (single destructive button). The session directory closes cleanly.
 
 ## 6. Export & analyse
 
-1. Press **SHARE ZIP** — the app shares `Android/data/dev.lrb.beacon/files/sessions/<UTC-timestamp>.zip` via the system share sheet (Drive, cable, email…).
+1. Press **SHARE ZIP** — the app writes `manifest.json` (device fingerprint, capability flags, TX config, SHA-256 of every file) and shares `Android/data/dev.lrb.beacon/files/sessions/<UTC-timestamp>.zip` via the system share sheet (Drive, cable, email…).
 2. On a PC, unzip and run the analysis:
    ```bash
    python LRB-Analysis/analyze_session.py <session_dir>
