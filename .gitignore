@@ -1,0 +1,28 @@
+# Android / Gradle
+*.iml
+.gradle/
+build/
+local.properties
+.idea/
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# LRB field-session outputs (never commit raw campaign data)
+sessions/
+lrb_win_*/
+s[0-9][0-9]/
+analysis_summary.json
+
+# Editor / OS noise
+*.log
+Thumbs.db
