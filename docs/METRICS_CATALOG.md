@@ -33,7 +33,7 @@ Written by `AdvertiserEngine.emit()` once per beacon emission.
 | 4 | `phy` | 0–3 | **requested** PHY nibble: 0=`LE_1M`, 1=`LE_2M`, 2=`CODED_S2`, 3=`CODED_S8` |
 | 5 | `interval_ms` | ms | requested beacon interval (12-entry table 100…60000) |
 | 6 | `payload_len` | bytes | 27 (legacy) or 36–76 (extended) |
-| 7 | `tx_setting_dbm` | dBm | requested `AdvertisingSetParameters.TX_POWER_HIGH` |
+| 7 | `tx_setting_dbm` | dBm | requested TX power — UI-selectable +20…−21 dBm (default `TX_POWER_HIGH` = +1); the controller clamps |
 | 8 | `reported_tx_dbm` | dBm | stack-calibrated value from `AdvertisingSetCallback.onAdvertisingSetStarted` (null if not successful) |
 | 9 | `batt_pct` | % (−1 unknown) | `TelemetryCollector` snapshot at emit time |
 | 10 | `batt_mv` | mV | `ACTION_BATTERY_CHANGED` `EXTRA_VOLTAGE` (vendor convention) |

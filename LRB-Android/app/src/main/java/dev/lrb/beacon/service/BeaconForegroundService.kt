@@ -19,6 +19,7 @@ import dev.lrb.beacon.storage.SessionStore
 import dev.lrb.beacon.telemetry.LocationEngine
 import dev.lrb.beacon.telemetry.TelemetryCollector
 import dev.lrb.beacon.core.DeviceIdentity
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /**
@@ -47,6 +48,7 @@ class BeaconForegroundService : Service() {
     }
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var locJob: kotlinx.coroutines.Job? = null
     private val notifTicker = object : Runnable {
         override fun run() {
             updateNotification()
@@ -68,7 +70,7 @@ class BeaconForegroundService : Service() {
             // wire live location into the telemetry sampler
             val loc = location!!
             val tel = telemetry!!
-            EngineHub.scope.launch {
+            locJob = EngineHub.scope.launch {
                 while (true) {
                     val f = loc.latest()
                     tel.locSatsUsed = f?.satsUsed ?: 0
@@ -119,7 +121,9 @@ class BeaconForegroundService : Service() {
                         intent.getIntExtra("mode", 2),
                     sos = intent.getBooleanExtra("sos", false),
                     message = intent.getStringExtra("message") ?: "",
-                    encrypt = intent.getBooleanExtra("encrypt", false)
+                    encrypt = intent.getBooleanExtra("encrypt", false),
+                    txDbm = intent.getIntExtra("txDbm",
+                        android.bluetooth.le.AdvertisingSetParameters.TX_POWER_HIGH)
                 )
                 val ok = advertiser!!.start(adapter, cfg)
                 EngineHub.txRunning.value = ok
@@ -201,6 +205,8 @@ class BeaconForegroundService : Service() {
         location?.stop()
         try { wakeLock?.release() } catch (_: Exception) {}
         mainHandler.removeCallbacks(notifTicker)
+        locJob?.cancel()
+        locJob = null
         EngineHub.txRunning.value = false
         EngineHub.rxRunning.value = false
     }

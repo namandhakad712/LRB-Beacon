@@ -55,6 +55,21 @@ python lrb_logger.py --duration 600 --outdir s01 ^
 
 Keep the phone TX-ing as in the phone↔phone guide — nothing else changes.
 
+### Or use the GUI ground station (`lrb_station.py` / release EXE)
+
+```powershell
+python lrb_station.py                  # Tk GUI (same CSV schema, same manifest)
+# or run the released LRB-GroundStation.exe / LRB-GroundStation.pyz — zero install
+```
+
+The GUI shows the same physics-anchored signal meter (−96/−103 dBm floor
+ticks), a per-device table sorted by RSSI, a dedup-coloured packet log
+(green = unique, gray = duplicate), and editable PL0/n priors — every
+distance row records which model produced it. `EXPERIMENT DESIGN` holds
+duration, station coordinates, min-RSSI, model priors and a note; STOP
+writes the SHA-256 manifest. The single-file `.exe` bundles Python + bleak;
+the `.pyz` needs `pip install bleak` (sources-only by design).
+
 ### PHY reality on Windows (verified against Microsoft Learn, 2026-12)
 
 | Windows | Coded-PHY scan API | Consequence |

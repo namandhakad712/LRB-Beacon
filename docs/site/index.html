@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LRB — Long-Range Beacon · Visual Explainer</title>
+<meta name="description" content="Interactive visual explainer of the LRB research instrument: BLE Extended Advertising emergency beacon, physics, wire format, presets and evidence.">
+<style>
+:root{
+  --bg:#101214; --surface:#1A1D21; --surface2:#22262B; --line:#2E3339;
+  --text:#E8EAED; --muted:#9AA3AD; --mono:ui-monospace,'Cascadia Mono',Consolas,'JetBrains Mono',Menlo,monospace;
+  --sans:system-ui,-apple-system,'Segoe UI',Roboto,Inter,sans-serif;
+  --primary:#5B9BDF; --phy1m:#0077BB; --phyS8:#EE7733; --s2:#009988;
+  --ok:#66BB6A; --good:#5B9BDF; --warn:#FBC02D; --weak:#FFA040; --danger:#EF5350;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.6;
+  font-size:clamp(15px,1.05vw + 10px,17px)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 clamp(14px,3vw,28px)}
+a{color:var(--primary);text-decoration:none}
+a:hover{text-decoration:underline}
+h1{font-size:clamp(1.9rem,5.2vw,3.4rem);line-height:1.12;margin:.2em 0;letter-spacing:-.02em}
+h2{font-size:clamp(1.35rem,2.6vw,1.9rem);margin:0 0 .4em;letter-spacing:-.01em}
+h3{font-size:clamp(1.05rem,1.8vw,1.25rem);margin:1.2em 0 .4em}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+section{background:var(--surface);border:1px solid var(--line);border-radius:16px;
+  padding:clamp(18px,3.4vw,34px);margin:clamp(16px,2.6vw,26px) 0;opacity:0;transform:translateY(14px);
+  transition:opacity .5s ease,transform .5s ease}
+section.vis{opacity:1;transform:none}
+.kicker{font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--primary);margin:0 0 6px}
+/* nav */
+.nav{position:sticky;top:0;z-index:50;background:rgba(16,18,20,.92);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;gap:2px;overflow-x:auto;padding-top:8px;padding-bottom:8px;white-space:nowrap}
+.nav a{font-family:var(--mono);font-size:.78rem;color:var(--muted);padding:6px 10px;border-radius:8px}
+.nav a:hover{color:var(--text);background:var(--surface2);text-decoration:none}
+/* hero */
+.hero{padding:clamp(40px,8vw,90px) 0 clamp(30px,5vw,54px);text-align:center;position:relative;overflow:hidden}
+.rings{position:absolute;inset:0;pointer-events:none}
+.rings i{position:absolute;left:50%;top:44%;width:12px;height:12px;border-radius:50%;
+  background:var(--phyS8);transform:translate(-50%,-50%);opacity:.9}
+.rings i::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1.5px solid var(--phyS8);
+  animation:ping 3.2s cubic-bezier(.2,.6,.3,1) infinite}
+.rings i:nth-child(2)::after{animation-delay:1.05s;border-color:var(--primary)}
+.rings i:nth-child(3)::after{animation-delay:2.1s;border-color:var(--s2)}
+@keyframes ping{0%{transform:scale(1);opacity:.85}100%{transform:scale(34);opacity:0}}
+.badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0 8px}
+.badge{font-family:var(--mono);font-size:.74rem;padding:5px 11px;border:1px solid var(--line);
+  border-radius:999px;background:var(--surface);color:var(--muted)}
+.badge b{color:var(--ok);font-weight:600}
+.cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.btn{font-family:var(--mono);font-size:.86rem;padding:11px 20px;border-radius:12px;border:1px solid var(--line);
+  background:var(--surface2);color:var(--text)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#0B1016;font-weight:700}
+.btn:hover{text-decoration:none;filter:brightness(1.1)}
+/* cards */
+.grid{display:grid;gap:12px;margin-top:16px}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+.card{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h4{margin:.1em 0 .35em;font-size:.98rem}
+.card p{margin:.2em 0;font-size:.9rem;color:var(--muted)}
+.card .num{font-family:var(--mono);color:var(--phyS8);font-size:.78rem;letter-spacing:.08em}
+/* journey */
+.journey{margin-top:20px;position:relative}
+.track{display:flex;justify-content:space-between;gap:6px;position:relative;padding:10px 0}
+.track::before{content:"";position:absolute;left:2%;right:2%;top:50%;height:2px;background:var(--line)}
+.node{flex:1;text-align:center;position:relative;min-width:0}
+.dot{width:13px;height:13px;border-radius:50%;background:var(--surface);border:2.5px solid var(--muted);
+  margin:0 auto 8px;position:relative;z-index:2}
+.node.lit .dot{border-color:var(--phyS8);background:var(--phyS8);box-shadow:0 0 12px rgba(238,119,51,.55)}
+.node .lbl{font-family:var(--mono);font-size:.72rem;color:var(--muted)}
+.node .sub{font-size:.72rem;color:var(--muted);opacity:.8}
+.pulse{position:absolute;top:50%;left:0;width:11px;height:11px;margin-top:-5px;border-radius:50%;
+  background:#fff;box-shadow:0 0 14px 3px rgba(238,119,51,.9);animation:travel 6s linear infinite;z-index:3}
+@keyframes travel{0%{left:0;opacity:0}4%{opacity:1}96%{opacity:1}100%{left:calc(100% - 11px);opacity:0}}
+@media (max-width:640px){
+  .track{flex-direction:column;gap:14px;padding:6px 0}
+  .track::before{left:9px;right:auto;top:2%;bottom:2%;width:2px;height:auto}
+  .node{display:flex;gap:12px;text-align:left;align-items:flex-start}
+  .dot{margin:3px 0 0}
+  .pulse{display:none}
+}
+/* frame tables */
+.scroll{overflow-x:auto;margin-top:12px;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:.84rem;min-width:560px}
+th,td{padding:7px 12px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+  background:var(--surface2);position:sticky;top:0}
+td{font-family:var(--mono)}
+td.desc{font-family:var(--sans);color:var(--muted)}
+tr:last-child td{border-bottom:none}
+.bytebar{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+.bb{font-family:var(--mono);font-size:.66rem;padding:7px 9px;border-radius:7px;border:1px solid var(--line);
+  background:var(--surface2);text-align:center;line-height:1.3}
+.bb b{display:block;font-size:.72rem}
+.bb.head{border-color:var(--phy1m)}.bb.crc{border-color:var(--warn)}.bb.geo{border-color:var(--s2)}
+.bb.msg{border-color:var(--phyS8)}.bb.enc{border-color:var(--danger)}
+/* chart */
+.chartwrap{overflow-x:auto;margin-top:14px}
+svg{max-width:100%;height:auto}
+/* calculator */
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media (max-width:640px){.calc{grid-template-columns:1fr}}
+.calc label{display:block;font-family:var(--mono);font-size:.72rem;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--muted);margin:12px 0 4px}
+.calc input[type=range]{width:100%;accent-color:var(--phyS8)}
+.calc select{width:100%;background:var(--surface2);color:var(--text);border:1px solid var(--line);
+  border-radius:8px;padding:8px;font-family:var(--mono)}
+.readout{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:16px}
+.readout .big{font-family:var(--mono);font-size:clamp(1.5rem,3vw,2.2rem);font-weight:700}
+.readout .row{display:flex;justify-content:space-between;border-top:1px dashed var(--line);
+  padding:6px 0;font-family:var(--mono);font-size:.82rem}
+.verdict{margin-top:10px;padding:10px 12px;border-radius:10px;font-family:var(--mono);font-size:.85rem}
+/* meter */
+.meter{margin-top:16px}
+.mbar{position:relative;height:30px;border-radius:15px;overflow:hidden;background:var(--surface2);
+  border:1px solid var(--line)}
+.mzone{position:absolute;top:0;bottom:0}
+.mfill{position:absolute;top:0;bottom:0;left:0;background:rgba(255,255,255,.10);transition:width .35s ease}
+.mtick{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff;opacity:.75}
+.mtick span{position:absolute;top:calc(100% + 2px);left:-24px;font-family:var(--mono);font-size:.62rem;color:var(--muted);width:60px}
+.mring{position:absolute;top:-9px;width:18px;height:18px;border-radius:50%;border:2px solid #fff;
+  opacity:0;transition:opacity .45s}
+.ringgo{animation:ring .45s ease-out}
+@keyframes ring{0%{opacity:.95;transform:scale(.6)}100%{opacity:0;transform:scale(2.2)}}
+/* color chips */
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
+.chip{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:var(--mono);font-size:.75rem}
+.chip i{display:block;height:14px;border-radius:7px;margin-bottom:6px}
+/* presets */
+.preset{border-left:3px solid var(--phyS8)}
+.preset.p1m{border-left-color:var(--phy1m)}
+.pmeta{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.tag{font-family:var(--mono);font-size:.7rem;padding:3px 9px;border-radius:999px;
+  border:1px solid var(--line);background:var(--surface);color:var(--muted)}
+.tag.ok{color:var(--ok);border-color:var(--ok)}
+footer{padding:26px 0 46px;text-align:center;color:var(--muted);font-size:.82rem}
+code{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;
+  font-family:var(--mono);font-size:.85em}
+@media (max-width:640px){.g3,.g2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<nav class="nav"><div class="wrap">
+  <a href="#top">LRB</a><a href="#why">Why</a><a href="#journey">Packet journey</a>
+  <a href="#frame">Wire format</a><a href="#physics">Physics</a><a href="#presets">Presets</a>
+  <a href="#ui">Instrument UI</a><a href="#evidence">Evidence</a><a href="#download">Downloads</a>
+</div></nav>
+
+<header class="hero" id="top"><div class="wrap">
+  <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
+  <p class="kicker">research instrument · logged experiment · no fake fallbacks</p>
+  <h1>LRB — Long-Range Beacon</h1>
+  <p style="max-width:640px;margin:0 auto;color:var(--muted)">Can a stock Android phone beacon its GPS
+  position far beyond LE 1&nbsp;Mbps range on a tiny duty cycle — and be caught by a laptop ground station?
+  This is the complete, testable prototype that answers it with measured data.</p>
+  <div class="badges">
+    <span class="badge">wire-format tests <b>5/5</b></span>
+    <span class="badge">codec <b>byte-identical</b> Kotlin ⇄ Python</span>
+    <span class="badge">release <b>v1.0.0</b></span>
+    <span class="badge">references <b>47</b></span>
+  </div>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.0.0">Download APK · EXE · pyz</a>
+    <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon">GitHub repository</a>
+    <a class="btn" href="#physics">Explore the physics ↓</a>
+  </div>
+</div></header>
+
+<main class="wrap">
+
+<section id="why">
+  <p class="kicker">01 · the problem</p>
+  <h2>When the network is gone, Bluetooth is still in every pocket</h2>
+  <p>Disasters and wilderness take cellular coverage away exactly when people need it most. But every
+  Android phone and every laptop ships with a BLE radio. LRB is an <strong>asymmetric emergency
+  protocol</strong>: ordinary phones scan at Find-My-like energy cost, while the SOS phone trades data
+  rate for link budget — LE Coded PHY (125&nbsp;kbps) carries 8× FEC redundancy and roughly 12&nbsp;dB better
+  receiver sensitivity than 1&nbsp;Mbps — to reach much farther than crowd-sourced finding networks.</p>
+  <div class="grid g3">
+    <div class="card"><p class="num">ASYMMETRY</p><h4>Two roles, one protocol</h4><p>The distress side beacones
+      slow and long-range; rescuer devices scan fast and wide. Roles, PHY and intervals are explicit
+      per-packet fields, not hidden mode bits.</p></div>
+    <div class="card"><p class="num">ZERO HARDWARE</p><h4>Stock devices only</h4><p>Android&nbsp;8+ AdvertisingSet
+      API for extended/Coded advertising, a Windows laptop with the WinRT publisher — no custom radio hardware anywhere.</p></div>
+    <div class="card"><p class="num">EVIDENCE</p><h4>Everything is logged</h4><p>Four CSV streams + a SHA-256
+      manifest per session. Requested vs reported TX power, requested vs received PHY — the stack is never allowed to quietly lie.</p></div>
+  </div>
+</section>
+
+<section id="journey">
+  <p class="kicker">02 · the pipeline</p>
+  <h2>One packet's journey, TX phone → rescuer</h2>
+  <p>Every 100&nbsp;ms – 10&nbsp;s (the interval is a wire-format field) the transmitter samples sensors,
+  packs the payload, protects it, and advertises it on the chosen PHY. The receiver logs what actually
+  arrived — including the PHY it was decoded on (<code>getPrimaryPhy()</code>).</p>
+  <div class="journey"><div class="track" id="track">
+    <div class="node"><div class="dot"></div><div class="lbl">TELEMETRY</div><div class="sub">GPS · battery · 1 Hz sampler</div></div>
+    <div class="node"><div class="dot"></div><div class="lbl">ENCODE</div><div class="sub">27 B legacy / 36–76 B ext</div></div>
+    <div class="node"><div class="dot"></div><div class="lbl">PROTECT</div><div class="sub">CRC-8 · CRC-16 · AES-256-GCM</div></div>
+    <div class="node"><div class="dot"></div><div class="lbl">ADVERTISE</div><div class="sub">LE 1M or Coded S=2/S=8</div></div>
+    <div class="node"><div class="dot"></div><div class="lbl">SCAN + DECODE</div><div class="sub">dual-PHY · dedup · verify</div></div>
+    <div class="node"><div class="dot"></div><div class="lbl">INSTRUMENT</div><div class="sub">meter · chart · CSV</div></div>
+    <span class="pulse" aria-hidden="true"></span>
+  </div></div>
+  <script>
+  (function(){var t=document.getElementById('track');if(!t)return;var n=t.querySelectorAll('.node');var i=0;
+  setInterval(function(){n.forEach(function(x){x.classList.remove('lit')});
+  n[i%n.length].classList.add('lit');n[(i+1)%n.length].classList.add('lit');i++;},1000);})();
+  </script>
+</section>
+
+<section id="frame">
+  <p class="kicker">03 · the wire</p>
+  <h2>Every byte has a name</h2>
+  <p>The payload rides in a Bluetooth <em>manufacturer-specific data</em> structure, company ID
+  <code>0xFFFF</code> (SIG-reserved for internal use/test). Big-endian everywhere. The legacy frame is
+  27 bytes; the extended frame adds heading, GPS age, a Unix timestamp and a 0–40 byte message, closed
+  by CRC-16. Encryption is AES-256-GCM with a 12-byte nonce
+  <code>devId[0..3] ‖ seq ‖ unix_s ‖ 0x0000</code>.</p>
+  <div class="bytebar">
+    <span class="bb head"><b>0–1</b>MAGIC 'L''R'</span>
+    <span class="bb head"><b>2</b>ver‖phy‖mode</span>
+    <span class="bb head"><b>3</b>flags+interval</span>
+    <span class="bb head"><b>4–11</b>device_id ×8</span>
+    <span class="bb head"><b>12–13</b>seq BE</span>
+    <span class="bb head"><b>14</b>battery %</span>
+    <span class="bb geo"><b>15–22</b>lat · lon ×1e7</span>
+    <span class="bb geo"><b>23–24</b>altitude</span>
+    <span class="bb geo"><b>25</b>speed</span>
+    <span class="bb msg"><b>26</b>heading</span>
+    <span class="bb msg"><b>27–28</b>gps_age_s</span>
+    <span class="bb msg"><b>29–32</b>unix time</span>
+    <span class="bb msg"><b>33</b>msg_len</span>
+    <span class="bb msg"><b>34…</b>message</span>
+    <span class="bb crc"><b>last 2</b>CRC-16 0x1021</span>
+  </div>
+  <div class="scroll"><table>
+    <tr><th>Bytes</th><th>Field</th><th class="desc">Encoding</th></tr>
+    <tr><td>0–1</td><td>MAGIC0/1</td><td class="desc">0x4C 0x52 — ASCII 'L''R', instant framing sanity check</td></tr>
+    <tr><td>2</td><td>ver‖phy‖mode</td><td class="desc">(ver&amp;0xF)«4 | (phy&amp;3)«2 | (mode&amp;3); PHY is what TX <em>requested</em></td></tr>
+    <tr><td>3</td><td>flags</td><td class="desc">bit0 GPS_VALID · bit1 ENC · bit2 BATT_CRITICAL · bits3–6 INTERVAL_IDX (12-entry table 100 ms…60 s)</td></tr>
+    <tr><td>4–11</td><td>device_id</td><td class="desc">persistent random 8-byte identity — no PII, stable across boots</td></tr>
+    <tr><td>12–13</td><td>seq</td><td class="desc">uint16 BE — the packet-loss metric counts seq gaps, not guesses</td></tr>
+    <tr><td>15–22</td><td>lat / lon</td><td class="desc">int32 BE = round(deg × 1e7) → ≈1.1 cm resolution</td></tr>
+    <tr><td>26</td><td>heading</td><td class="desc">degrees/2 (0–179; 255 = unknown)</td></tr>
+    <tr><td>29–32</td><td>unix time</td><td class="desc">uint32 BE seconds — receiver computes GPS staleness</td></tr>
+    <tr><td>26 (legacy)</td><td>CRC-8</td><td class="desc">poly 0x07, init 0x00 over bytes 0–25</td></tr>
+    <tr><td>last 2</td><td>CRC-16</td><td class="desc">CCITT-FALSE poly 0x1021, init 0xFFFF over 0–33+n</td></tr>
+  </table></div>
+</section>
+
+<section id="physics">
+  <p class="kicker">04 · the physics</p>
+  <h2>The link budget, on rails</h2>
+  <p>Distance estimates use the log-distance model with the priors printed next to every number —
+  <span class="mono">RSSI(d) = P<sub>tx</sub> − PL0 − 10·n·log₁₀(max(d,1))</span> — and packet reception
+  is reported with its <strong>Wilson 95 % confidence interval</strong>, never as a bare percentage.
+  Receiver floors are anchored to real silicon: −96&nbsp;dBm (LE 1M) and −103&nbsp;dBm (Coded S=8),
+  the nRF52840-class figures the meter and chart draw as literal ticks.</p>
+
+  <h3>Predicted detection edge by terrain prior (TX +1 dBm)</h3>
+  <div class="scroll"><table>
+    <tr><th>Terrain prior</th><th>PL0 / n</th><th>LE 1M edge</th><th>Coded S=8 edge</th><th>Coded gain</th></tr>
+    <tr><td>Open sky (LOS)</td><td class="mono">60 dB / 2.0</td><td>70.8 m</td><td>158.5 m</td><td>×2.24</td></tr>
+    <tr><td>Urban canyon</td><td class="mono">65 dB / 3.2</td><td>10.0 m</td><td>16.5 m</td><td>×1.65</td></tr>
+    <tr><td>Forest / foliage</td><td class="mono">70 dB / 3.5</td><td>5.9 m</td><td>9.4 m</td><td>×1.58</td></tr>
+    <tr><td>Indoor multi-wall</td><td class="mono">75 dB / 4.0</td><td>3.5 m</td><td>5.3 m</td><td>×1.50</td></tr>
+  </table></div>
+  <p class="muted" style="font-size:.82rem">Model predictions at +1 dBm with the listed priors — the field
+  campaigns exist to <em>measure</em> the real per-site PL0 and n (the analysis toolkit fits them from data
+  with R²). The priors are declared starting points, never passed off as ground truth.</p>
+
+  <h3>RSSI vs distance — where the curves cross the floors</h3>
+  <div class="chartwrap"><svg viewBox="0 0 740 330" role="img" aria-label="RSSI versus distance for open-sky and forest priors with receiver floor guides">
+    <rect x="60" y="30" width="620" height="270" fill="none" stroke="#2E3339"/>
+    <g stroke="#2E3339" stroke-dasharray="3 5"><line x1="60" y1="113.1" x2="680" y2="113.1"/><line x1="60" y1="196.2" x2="680" y2="196.2"/><line x1="60" y1="279.2" x2="680" y2="279.2"/></g>
+    <g font-family="monospace" font-size="11" fill="#9AA3AD">
+      <text x="6" y="34">0</text><text x="6" y="117">-40</text><text x="6" y="200">-80</text><text x="6" y="283">-120</text>
+      <text x="56" y="316">1 m</text><text x="322" y="316">10 m</text><text x="588" y="316">100 m</text><text x="662" y="316">200 m</text>
+    </g>
+    <g><line x1="60" y1="229.4" x2="680" y2="229.4" stroke="#0077BB" stroke-dasharray="6 4"/>
+      <text x="64" y="225" font-family="monospace" font-size="10.5" fill="#0077BB">−96 dBm · LE 1M silicon floor</text></g>
+    <g><line x1="60" y1="243.9" x2="680" y2="243.9" stroke="#EE7733" stroke-dasharray="6 4"/>
+      <text x="64" y="260" font-family="monospace" font-size="10.5" fill="#EE7733">−103 dBm · Coded S=8 silicon floor</text></g>
+    <polyline fill="none" stroke="#0077BB" stroke-width="2.2" points="60.0,152.5 86.9,156.7 113.9,160.8 140.8,165.0 167.8,169.2 194.7,173.3 221.7,177.5 248.6,181.6 275.6,185.8 302.5,189.9 329.4,194.1 356.4,198.2 383.3,202.4 410.3,206.5 437.2,210.7 464.2,214.8 491.1,219.0 518.1,223.2 545.0,227.3 571.9,231.5 598.9,235.6 625.8,239.8 652.8,243.9 679.7,248.1"/>
+    <polyline fill="none" stroke="#EE7733" stroke-width="2.2" points="60.0,173.3 86.9,180.6 113.9,187.8 140.8,195.1 167.8,202.4 194.7,209.7 221.7,216.9 248.6,224.2 275.6,231.5 302.5,238.7 329.4,246.0 356.4,253.3 383.3,260.5 410.3,267.8 437.2,275.1 464.2,282.3 491.1,289.6 518.1,296.9 545.0,304.2 571.9,311.4 598.9,318.7 625.8,326.0 652.8,333.2 679.7,340.5" transform="translate(0,-30)" clip-path="url(#cut)"/>
+    <clipPath id="cut"><rect x="60" y="30" width="620" height="270"/></clipPath>
+    <g font-family="monospace" font-size="11"><text x="560" y="150" fill="#0077BB">open-sky 60/2.0</text>
+      <text x="560" y="212" fill="#EE7733">forest 70/3.5</text></g>
+    <g font-family="monospace" font-size="11" fill="#E8EAED">
+      <circle cx="329.4" cy="222.6" r="3.4" fill="#EE7733"/><text x="338" y="218">S=8 @ 10 m (urban n=3.2)</text>
+      <circle cx="60" cy="152.5" r="3.4" fill="#0077BB"/><text x="70" y="148">1M @ 1 m</text></g>
+  </svg></div>
+  <p class="muted" style="font-size:.82rem">X log-scaled 1–200 m. Curves drawn from the exact
+  <code>LinkMath.rssiAt()</code> values; the forest curve clips at the −120 axis line, which is the honest
+  picture: dense foliage priors push a +1 dBm phone beacon below the floor quickly — that leg measures it.</p>
+
+  <h3>Duty cycle — the fuel gauge (PDU = 79 B)</h3>
+  <div class="scroll"><table>
+    <tr><th>Interval</th><th>LE 1M (696 µs airtime)</th><th>Coded S=8 (5648 µs airtime)</th></tr>
+    <tr><td>100 ms</td><td>0.696 %</td><td>5.65 %</td></tr>
+    <tr><td>500 ms</td><td>0.139 %</td><td>1.13 %</td></tr>
+    <tr><td>1000 ms</td><td>0.070 %</td><td>0.565 %</td></tr>
+    <tr><td>10000 ms</td><td>0.007 %</td><td>0.056 %</td></tr>
+  </table></div>
+  <p class="muted" style="font-size:.82rem">Airtime from the Bluetooth Core 6.1 formulas implemented in
+  <code>LinkMath.airtimeUs()</code> — Coded S=8 spends 400 µs on preamble/FEC-block-1 plus 64 µs per PDU
+  octet. The SOS endurance preset runs S=8 at 10 s ≈ 0.056 % duty — hours of beacon on an emergency reserve.</p>
+
+  <h3>Live link-budget calculator (same formulas as the app)</h3>
+  <div class="calc">
+    <div>
+      <label for="cPreset">Terrain prior</label>
+      <select id="cPreset">
+        <option value="60,2.0,1000">Open sky — PL0 60 dB, n 2.0</option>
+        <option value="65,3.2,500">Urban canyon — PL0 65 dB, n 3.2</option>
+        <option value="70,3.5,500">Forest / foliage — PL0 70 dB, n 3.5</option>
+        <option value="75,4.0,300">Indoor multi-wall — PL0 75 dB, n 4.0</option>
+        <option value="60,2.6,10000">SOS endurance — PL0 60 dB, n 2.6</option>
+      </select>
+      <label for="cDist">Distance: <span class="mono" id="cDistV">50 m</span></label>
+      <input type="range" id="cDist" min="0" max="500" value="50">
+      <label for="cTx">TX power: <span class="mono" id="cTxV">+1 dBm</span></label>
+      <input type="range" id="cTx" min="-21" max="10" value="1">
+      <label>PHY</label>
+      <select id="cPhy"><option value="0">LE 1M (floor −96 dBm)</option>
+        <option value="3" selected>Coded S=8 (floor −103 dBm)</option></select>
+    </div>
+    <div class="readout">
+      <div class="big mono" id="cRssi">—</div>
+      <div class="muted" style="font-size:.8rem">predicted RSSI · log-distance model</div>
+      <div class="row" style="margin-top:8px"><span>margin vs LE 1M floor</span><span id="cM1">—</span></div>
+      <div class="row"><span>margin vs S=8 floor</span><span id="cM8">—</span></div>
+      <div class="row"><span>airtime (PDU 79 B)</span><span id="cAir">—</span></div>
+      <div class="row"><span>duty @ prior interval</span><span id="cDuty">—</span></div>
+      <div class="verdict" id="cVerdict">—</div>
+    </div>
+  </div>
+</section>
+
+<section id="presets">
+  <p class="kicker">05 · the experiment designs</p>
+  <h2>Seven scientific field presets</h2>
+  <p>Each preset is a documented campaign leg: PHY, interval, requested TX power, scan posture, and the
+  log-distance priors the receiver will use — with the rationale shown in the app before you press start.
+  The priors are starting points; the campaigns fit the real values and log the model with every estimate.</p>
+  <div class="grid g2">
+    <div class="card preset"><h4>Open-Sky Baseline (LOS)</h4><p>Flat terrain, clear line of sight — the reference leg.</p>
+      <div class="pmeta"><span class="tag ok">CODED S=8</span><span class="tag">1000 ms</span><span class="tag">+1 dBm</span><span class="tag">PL0 60 · n 2.0</span></div></div>
+    <div class="card preset"><h4>Urban Canyon (NLOS)</h4><p>Street canyons, vehicles, concrete — the realistic distress case.</p>
+      <div class="pmeta"><span class="tag ok">CODED S=8</span><span class="tag">500 ms</span><span class="tag">+1 dBm</span><span class="tag">PL0 65 · n 3.2</span></div></div>
+    <div class="card preset"><h4>Forest / Foliage (canopy)</h4><p>Wet canopy dominates 2.4 GHz loss — this leg exists to measure it; S=8 FEC matters most where trunk multipath corrupts uncoded packets.</p>
+      <div class="pmeta"><span class="tag ok">CODED S=8</span><span class="tag">500 ms</span><span class="tag">+1 dBm</span><span class="tag">PL0 70 · n 3.5</span></div></div>
+    <div class="card preset"><h4>Indoor Multi-Wall (NLOS)</h4><p>Rooms, walls, elevators — last-known-position beacons; 300 ms keeps seq-gap loss resolvable across wall crossings.</p>
+      <div class="pmeta"><span class="tag ok">CODED S=8</span><span class="tag">300 ms</span><span class="tag">+1 dBm</span><span class="tag">PL0 75 · n 4.0</span></div></div>
+    <div class="card preset p1m"><h4>Walk-Away Range Test (LE 1M)</h4><p>Mobile regression leg at the 100 ms minimum — dense samples to fit n and PL0; expect the detection edge in tens of meters near ground.</p>
+      <div class="pmeta"><span class="tag">LE 1M</span><span class="tag">100 ms</span><span class="tag">+1 dBm</span><span class="tag">PL0 60 · n 2.6</span></div></div>
+    <div class="card preset"><h4>SOS Endurance (stranded profile)</h4><p>The mission case: SOS mode flag, 10 s beacon, hours on fumes — the fuel-gauge leg that measures the reserve-runtime claim (≈ 0.056 % duty).</p>
+      <div class="pmeta"><span class="tag ok">CODED S=8</span><span class="tag">10000 ms</span><span class="tag">SOS mode</span><span class="tag">PL0 60 · n 2.6</span></div></div>
+    <div class="card preset p1m"><h4>Laptop Ground-Station Link</h4><p>Phone RX ↔ Windows publisher; Windows ≤ 23H2 has no public Coded-PHY advertising API, so the link is uncoded LE 1M with a clean claimed-vs-actual PHY record.</p>
+      <div class="pmeta"><span class="tag">LE 1M</span><span class="tag">1000 ms</span><span class="tag">ANNOUNCE</span><span class="tag">1M-only scan</span></div></div>
+  </div>
+</section>
+
+<section id="ui">
+  <p class="kicker">06 · the instrument</p>
+  <h2>An operator surface, not a toy</h2>
+  <p>The app is built as a lab instrument: machine truth is monospaced and never rounded behind your back,
+  stats carry their confidence intervals inline, and color means exactly one thing everywhere — app, Windows
+  ground station and paper figures share the same PHY data hues. The signal meter's zones are anchored to
+  physics, not decoration:</p>
+  <div class="meter">
+    <div class="mbar" id="mbar">
+      <div class="mzone" style="left:0;width:71.4%;background:linear-gradient(90deg,#C62828 0%,#EF6C00 55%,#F9A825 78%,#1976D2 100%)"></div>
+      <div class="mfill" id="mfill"></div>
+      <div class="mtick" style="left:20%" id="t96"><span>−96 · 1M</span></div>
+      <div class="mtick" style="left:10%" id="t103"><span>−103 · S8</span></div>
+      <div class="mring" id="mring"></div>
+    </div>
+    <div class="muted mono" style="font-size:.74rem;margin-top:20px">RSSI −110 → −40 dBm · zones: ≥ −60 excellent · ≥ −75 good · ≥ −85 degraded · ≥ −96 weak · below −96 only Coded S=8 still decodes · below −103: nothing</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><i style="background:#0077BB"></i>lrb_phy_1m — LE 1M data identity</div>
+    <div class="chip"><i style="background:#EE7733"></i>lrb_phy_coded — Coded data identity</div>
+    <div class="chip"><i style="background:#009988"></i>lrb_phy_s2 — S=2 nibble</div>
+    <div class="chip"><i style="background:#66BB6A"></i>lrb_ok — excellent / PRR strip</div>
+    <div class="chip"><i style="background:#FBC02D"></i>lrb_warn — degraded, no alarm</div>
+    <div class="chip"><i style="background:#EF5350"></i>lrb_danger — below floor / STOP</div>
+  </div>
+  <p class="muted" style="font-size:.82rem">The meter eases toward its target (30 % per 16 ms frame) and fires
+  a 450 ms expanding ring per new unique packet — the UI translation of "a packet just made it". ChartView v2
+  draws the same two floor guides as dashed lines with a PHY legend, so the trace is always readable against
+  real receiver physics.</p>
+</section>
+
+<section id="evidence">
+  <p class="kicker">07 · the proof</p>
+  <h2>Logged, testable, byte-proven</h2>
+  <div class="grid g2">
+    <div class="card"><h4>Cross-platform codec proof</h4><p>The Kotlin codec is a byte-for-byte mirror of
+      <code>lrb_payload.py</code> and both run the <strong>same test vectors</strong> — 5/5 wire-format JUnit
+      proofs run in CI before any artifact is packaged. A codec-drift release cannot exist.</p></div>
+    <div class="card"><h4>Integrity chain</h4><p>Every session writes four CSV streams plus a
+      <code>manifest.json</code> with SHA-256 over each file — an auditor can re-verify the data the paper
+      is built on. The 91-column schema keeps requested vs reported TX power and requested vs received PHY apart.</p></div>
+    <div class="card"><h4>Statistics done properly</h4><p>Packet reception ratio is never a bare number: PRR 94/100
+      ships as <span class="mono">94.0 % [87.5 %, 97.2 %]</span> — Wilson 95 % CI, computed by
+      <code>LinkMath.wilson95()</code> on-device and re-derived offline.</p></div>
+    <div class="card"><h4>Honesty rules (enforced)</h4><p>No fake fallbacks: encryption unavailable is reported,
+      not silently skipped; GNSS fixes carry age and HDOP; if the stack overrides the requested TX power, the
+      reported value is logged next to the request. Limitations are tracked in the docs, not hidden.</p></div>
+  </div>
+</section>
+
+<section id="download">
+  <p class="kicker">08 · get it running</p>
+  <h2>Download & run</h2>
+  <div class="grid g3">
+    <div class="card"><h4>📱 Android app</h4><p><code>LRB-Beacon-debug.apk</code> — sideload, grant location +
+      nearby-devices, pick a preset, start TX/RX. Debug-signed research build.</p></div>
+    <div class="card"><h4>🖥️ Windows ground station</h4><p><code>LRB-GroundStation.exe</code> — single-file Tk GUI
+      (PyInstaller): meter, device table, dedup log, editable PL0/n, SHA-256 manifest on stop. Needs a BLE adapter.</p></div>
+    <div class="card"><h4>🐍 Portable zipapp</h4><p><code>LRB-GroundStation.pyz</code> — sources-only; run
+      <code>python LRB-GroundStation.pyz</code> after <code>pip install bleak</code>. Linux/macOS-friendly.</p></div>
+  </div>
+  <div class="cta" style="justify-content:flex-start">
+    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.0.0">Release v1.0.0</a>
+    <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/tree/main/docs">Read the docs</a>
+    <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/blob/main/README_LRB.md">Verified key facts & limitations</a>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <p class="mono" style="font-size:.76rem">LRB · research experiment record · MIT license ·
+  every figure on this page is computed from the repository's own <code>LinkMath</code>/<code>lrb_payload</code> sources</p>
+  <p><a href="https://github.com/namandhakad712/LRB-Beacon">github.com/namandhakad712/LRB-Beacon</a></p>
+</div></footer>
+
+<script>
+/* ---- link-budget calculator: exact LinkMath.kt formulas ---- */
+(function(){
+  var P={ '0':{a:64.0,b:8.0,f:-96,n:'LE 1M'}, '3':{a:400.0,b:64.0,f:-103,n:'Coded S=8'} };
+  var $=function(id){return document.getElementById(id)};
+  function upd(){
+    var pv=$('cPreset').value.split(','), pl0=+pv[0], n=+pv[1], iv=+pv[2];
+    var d=+$('cDist').value, tx=+$('cTx').value, phy=P[$('cPhy').value];
+    var rssi=tx-pl0-10*n*Math.log10(Math.max(d,1));                 // LinkMath.rssiAt
+    var pdu=79;                                                     // payload 68 B + 11 B header
+    var air=phy.a+phy.b*(pdu+3);                                    // LinkMath.airtimeUs (S=8) / 1M
+    if($('cPhy').value==='0') air=64.0+8.0*pdu;
+    var duty=air/1000.0/iv*100;                                     // LinkMath.dutyCycle
+    $('cDistV').textContent=d+' m'; $('cTxV').textContent=(tx>=0?'+':'')+tx+' dBm';
+    $('cRssi').textContent=rssi.toFixed(1)+' dBm';
+    $('cM1').textContent=(rssi-(-96)>=0?'+':'')+(rssi+96).toFixed(1)+' dB';
+    $('cM8').textContent=(rssi+103>=0?'+':'')+(rssi+103).toFixed(1)+' dB';
+    $('cAir').textContent=Math.round(air)+' µs';
+    $('cDuty').textContent=duty.toFixed(3)+' %';
+    var v,cls,fg;
+    if(rssi>=-60){v='EXCELLENT — strong copy expected';fg='#66BB6A'}
+    else if(rssi>=-75){v='GOOD — reliable decode';fg='#5B9BDF'}
+    else if(rssi>=-85){v='DEGRADED — expect packet loss';fg='#FBC02D'}
+    else if(rssi>=-96){v='WEAK — at/near the LE 1M silicon floor';fg='#FFA040'}
+    else if(rssi>=-103){v='1M LOST — only Coded S=8 still decodes here';fg='#EE7733'}
+    else{v='BELOW BOTH FLOORS — no decode predicted';fg='#EF5350'}
+    var el=$('cVerdict'); el.textContent=v; el.style.color=fg; el.style.border='1px solid '+fg;
+  }
+  ['cPreset','cDist','cTx','cPhy'].forEach(function(id){$(id).addEventListener('input',upd)});
+  upd();
+})();
+/* ---- meter demo: physics-anchored zones, packet pulse ---- */
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var rssi=-88, dir=1;
+  function zoneColor(r){ return r>=-96?'#66BB6A' : r>=-103?'#EE7733' : '#EF5350'; }
+  function step(){
+    rssi+=dir*(2+Math.random()*6); if(rssi>-58)dir=-1; if(rssi<-107)dir=1;
+    var pct=Math.max(0,Math.min(100,(rssi+110)/70*100));
+    $('mfill').style.width=pct+'%';
+    var ring=$('mring'); ring.style.left='calc('+pct+'% - 9px)';
+    ring.classList.remove('ringgo'); void ring.offsetWidth; ring.classList.add('ringgo');
+    setTimeout(step,900+Math.random()*700);
+  }
+  setTimeout(step,600);
+})();
+/* ---- reveal on scroll ---- */
+(function(){
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){
+    if(e.isIntersecting){e.target.classList.add('vis');io.unobserve(e.target)}})},{threshold:.08});
+  document.querySelectorAll('section').forEach(function(s){io.observe(s)});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LRB spacing + component metrics. Type sizes live in styles.xml
+     (TextAppearance.LRB.*) so the hierarchy has one home per concern. -->
+<resources>
+    <!-- 4-pt spacing scale -->
+    <dimen name="lrb_space_xs">4dp</dimen>
+    <dimen name="lrb_space_sm">8dp</dimen>
+    <dimen name="lrb_space_md">12dp</dimen>
+    <dimen name="lrb_space_lg">16dp</dimen>
+    <dimen name="lrb_space_xl">24dp</dimen>
+
+    <dimen name="lrb_radius_card">16dp</dimen>
+    <dimen name="lrb_radius_panel">10dp</dimen>
+
+    <!-- instrumentation -->
+    <dimen name="lrb_meter_height">132dp</dimen>
+    <dimen name="lrb_chart_height">200dp</dimen>
+    <dimen name="lrb_control_height">48dp</dimen>
+</resources>

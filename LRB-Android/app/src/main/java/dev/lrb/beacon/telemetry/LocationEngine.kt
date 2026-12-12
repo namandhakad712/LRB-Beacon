@@ -64,7 +64,7 @@ class LocationEngine(private val context: Context) {
     }
 
     private val nmeaListener = OnNmeaMessageListener { msg, _ ->
-        if (msg.startsWith("$GPGGA") || msg.startsWith("$GNGGA")) {
+        if (msg.startsWith("\$GPGGA") || msg.startsWith("\$GNGGA")) {
             val f = msg.split(",")
             if (f.size > 8) {
                 f[8].toDoubleOrNull()?.let { hdop = it }
@@ -109,7 +109,7 @@ class LocationEngine(private val context: Context) {
             if (l.hasAccuracy()) l.accuracy.toDouble() else null,
             if (l.hasSpeed()) l.speed.toDouble() else null,
             if (l.hasBearing()) l.bearing.toDouble() else null,
-            (ageMs / 1000).roundToInt(),
+            (ageMs / 1000).toInt(),
             satsUsed, satsView, cn0Avg, hdop, l.time
         )
     }

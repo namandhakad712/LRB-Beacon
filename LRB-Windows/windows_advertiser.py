@@ -30,7 +30,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lrb_payload import build_extended, PHY_CODED_S8, MODE_SOS  # noqa: E402
+from lrb_payload import build_extended, PHY_CODED_S8, MODE_SOS, interval_index_for  # noqa: E402
 
 
 def make_publisher():
@@ -72,7 +72,7 @@ def main():
         encrypted=False, lat=args.lat, lon=args.lon, alt_m=args.alt,
         speed_kmh=None, heading_deg=None, gps_age_s=None,
         ts_unix_s=int(time.time()), message=args.message,
-        interval_ms=args.interval_ms)
+        interval_idx=interval_index_for(args.interval_ms))
     print(f"payload: {len(payload)} bytes  {payload.hex().upper()}")
 
     result = make_publisher()

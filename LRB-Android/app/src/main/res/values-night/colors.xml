@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LRB instrument palette — DARK. Data-identity hues (PHY colors) stay
+     identical to light mode on purpose: a packet's color must mean the same
+     thing on any device, in any theme, and match the paper. -->
+<resources>
+    <color name="lrb_bg">#101214</color>
+    <color name="lrb_surface">#1A1D21</color>
+    <color name="lrb_surface_alt">#22262B</color>
+    <color name="lrb_chart_bg">#16181B</color>
+
+    <color name="lrb_text_primary">#E7EAEE</color>
+    <color name="lrb_text_secondary">#A8B1BC</color>
+    <color name="lrb_text_faint">#79828D</color>
+
+    <color name="lrb_primary">#5B9BDF</color>
+    <color name="lrb_on_primary">#0B1E30</color>
+
+    <color name="lrb_phy_1m">#0077BB</color>
+    <color name="lrb_phy_coded">#EE7733</color>
+    <color name="lrb_phy_s2">#009988</color>
+
+    <color name="lrb_ok">#66BB6A</color>
+    <color name="lrb_good">#5B9BDF</color>
+    <color name="lrb_warn">#FBC02D</color>
+    <color name="lrb_weak">#FFA040</color>
+    <color name="lrb_danger">#EF5350</color>
+
+    <color name="lrb_grid">#33A0A0A0</color>
+    <color name="lrb_track">#2E888888</color>
+
+    <color name="lrb_launcher_bg">#10263A</color>
+</resources>

@@ -1,5 +1,8 @@
 # LRB Windows ground station
-bleak>=0.22
+# API ceiling pinned: the scanner/publisher code targets the stable public
+# surface (BleakScanner detection_callback, manufacturer_data dict) used by
+# bleak 0.22..3.x; a future major version 4 is untested — bump deliberately.
+bleak>=0.22,<4
 # Advertiser (WinRT publisher) — Python >= 3.11 on Windows:
 # winrt-Windows.Devices.Bluetooth.Advertisement
 # winrt-Windows.Storage.Streams

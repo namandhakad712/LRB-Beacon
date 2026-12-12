@@ -1,6 +1,7 @@
 package dev.lrb.beacon.storage
 
 import android.content.Context
+import android.content.Intent
 import androidx.core.content.FileProvider
 import dev.lrb.beacon.EngineHub
 import dev.lrb.beacon.core.DeviceIdentity
@@ -95,7 +96,9 @@ class SessionStore(private val context: Context) {
                 }
             }
         }
-        close()
+        // close() is deliberately NOT called: export is a snapshot — the session
+        // may still be live and writing rows after this zip (the manifest hashes
+        // reflect export time; re-export any time for a fresh snapshot).
         return zip
     }
 

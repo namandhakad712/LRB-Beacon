@@ -4,6 +4,14 @@
 
 Built as the engineering evidence for the **Zero-Hardware-Cost Asymmetric Emergency Protocol** pitch: ordinary phones scan at Find-My-like cost, while an SOS/critical-battery phone trades data rate for link budget (125 kbps Coded PHY, 8× FEC redundancy, ~12 dB better sensitivity) to reach 10–30× farther than 1 Mbps crowd-sourced finding networks.
 
+[![release](https://github.com/namandhakad712/LRB-Beacon/actions/workflows/release.yml/badge.svg)](https://github.com/namandhakad712/LRB-Beacon/actions/workflows/release.yml)
+
+**🌐 Visual explainer (GitHub Pages):** <https://namandhakad712.github.io/LRB-Beacon/> — an interactive,
+visual-first walkthrough of the protocol, wire format, link-budget physics (with a live calculator using the
+app's own `LinkMath` formulas), the seven field presets, the instrument UI and the evidence chain.
+
+**Ready-to-use artifacts** ([Releases](https://github.com/namandhakad712/LRB-Beacon/releases)): every push to `main` runs the pipeline in `.github/workflows/release.yml` — wire-format selftests on the runner first, then `LRB-Beacon-debug.apk` (unit-tested, debug-signed, installable), `LRB-GroundStation.exe` (PyInstaller single-file GUI) and `LRB-GroundStation.pyz` (sources-only zipapp — `pip install bleak` required; native deps ship in the EXE) are compiled and published as **Release v1.0.0**. No fake builds: each artifact is compiled from the tagged commit.
+
 ---
 
 ## Repository layout
@@ -14,25 +22,34 @@ LRB-Beacon/
 ├── README_LRB.md              ← build summary + verified key facts + honest limitations
 ├── LICENSE                    (MIT)
 ├── LRB-Android/               Full Android Studio project (Kotlin, minSdk 26 / target 34)
-│   └── app/src/main/java/dev/lrb/beacon/
-│       ├── MainActivity.kt            control surface: capability fingerprint, TX/RX config, live stats
-│       ├── LrbApp.kt                  EngineHub — shared state flows (activity ⇄ service)
-│       ├── ble/AdvertiserEngine.kt    TX: AdvertisingSet API, LE 1M / Coded PHY, legacy-1M baseline
-│       ├── ble/ScannerEngine.kt       RX: dual-PHY scan, dedup, PRR + Wilson CI, distance models
-│       ├── core/LrbPayload.kt         wire codec (CRC-8/CRC-16, 27 B legacy + 36–76 B extended frames)
-│       ├── core/LinkMath.kt           airtime, duty cycle, Haversine, log-distance model, Wilson 95 %
-│       ├── core/CryptoEngine.kt       optional AES-256-GCM payload protection
-│       ├── core/DeviceIdentity.kt     persistent random 8-byte device ID
-│       ├── service/BeaconForegroundService.kt   wake lock + foreground service (typed FGS)
-│       ├── storage/SessionStore.kt    4 CSV streams + manifest.json (SHA-256) + zip export
-│       ├── telemetry/TelemetryCollector.kt      1 Hz battery/thermal/CPU/memory/GNSS sampler
-│       ├── telemetry/LocationEngine.kt          GPS fixes, satellite stats, NMEA HDOP
-│       └── ui/ChartView.kt            dependency-free live RSSI chart + PRR strip
+│   └── app/src/
+│       ├── main/java/dev/lrb/beacon/
+│       │   ├── MainActivity.kt            control surface: presets, TX/RX config, live instrument
+│       │   ├── LrbApp.kt                  EngineHub — shared state flows (activity ⇄ service)
+│       │   ├── ble/AdvertiserEngine.kt    TX: AdvertisingSet API, LE 1M / Coded PHY, TX-power control
+│       │   ├── ble/ScannerEngine.kt       RX: dual-PHY scan, dedup, PRR + Wilson CI, distance models
+│       │   ├── core/LrbPayload.kt         wire codec (CRC-8/CRC-16, 27 B legacy + 36–76 B extended frames)
+│       │   ├── core/LinkMath.kt           airtime, duty cycle, Haversine, log-distance model, Wilson 95 %
+│       │   ├── core/CryptoEngine.kt       optional AES-256-GCM payload protection
+│       │   ├── core/DeviceIdentity.kt     persistent random 8-byte device ID
+│       │   ├── presets/Presets.kt         7 scientific field presets (scenario, PHY, interval, TX dBm, priors)
+│       │   ├── service/BeaconForegroundService.kt   wake lock + foreground service (typed FGS)
+│       │   ├── storage/SessionStore.kt    4 CSV streams + manifest.json (SHA-256) + zip export
+│       │   ├── telemetry/TelemetryCollector.kt      1 Hz battery/thermal/CPU/memory/GNSS sampler
+│       │   ├── telemetry/LocationEngine.kt          GPS fixes, satellite stats, NMEA HDOP
+│       │   └── ui/                        ChartView (live RSSI chart + floor guides + packet pulse)
+│       │                                  MeterView (signal-strength meter, physics-anchored zones)
+│       ├── main/res/                      tokens: colors (light+dark), dimens, TextAppearance scale, adaptive icon
+│       └── test/java/dev/lrb/beacon/PayloadVectorTest.kt   wire-format JUnit proofs (CI gate)
 ├── LRB-Windows/               Laptop ground station (Python)
 │   ├── lrb_payload.py         canonical codec (Kotlin mirror validated byte-for-byte, --selftest)
+│   ├── lrb_station.py         Tk GUI ground station: meter, device table, dedup log, editable PL0/n
 │   ├── lrb_logger.py          bleak scanner → scan_events.csv + manifest.json (same schema)
 │   ├── windows_advertiser.py  WinRT BluetoothLEAdvertisementPublisher beacon (Windows→Android)
-│   └── requirements.txt
+│   ├── lrb_station_exe_entry.py  PyInstaller entry (builds LRB-GroundStation.exe)
+│   ├── requirements.txt       pinned deps (bleak>=0.22,<4)
+│   └── dist/                  build output (git-ignored): LRB-GroundStation.pyz — sources-only,
+│                              built by scripts/build_pyz.sh and by the CI release job
 ├── LRB-Analysis/
 │   └── analyze_session.py     PRR + Wilson CI, path-loss regression (n, PL0, R²), battery drain,
 │                              airtime/duty model → analysis_summary.json
@@ -41,9 +58,10 @@ LRB-Beacon/
 │   ├── make_paper.py          → LRB-Research-Paper.docx (python-docx, A4)
 │   └── gen_synthetic_session.py → synthetic session with known ground truth (validates analysis)
 └── docs/
-    ├── DESIGN_SYSTEM.md            UI/UX: visual hierarchy, font system, color tokens (as-built + roadmap)
+    ├── DESIGN_SYSTEM.md            UI/UX v2: tokens, font system, meter/chart specs (as-built)
+    ├── PRESETS.md                  field-preset science: loss terminology, calibration protocol, QA gates
     ├── USAGE_PHONE_TO_PHONE.md     step-by-step: two Android phones, field campaign
-    ├── USAGE_PHONE_TO_LAPTOP.md    step-by-step: Windows ground station ⇄ phone
+    ├── USAGE_PHONE_TO_LAPTOP.md    step-by-step: Windows ground station ⇄ phone (GUI + console)
     ├── METRICS_CATALOG.md          every recorded metric: column, unit, source API, formula
     ├── REFERENCES.md               47 verified references (specs, papers, DOIs)
     └── ORIGIN_IDEA.md              the original research conversation that seeded the project
@@ -68,7 +86,12 @@ LRB-Beacon/
 
 ## Quick start
 
-**Android app (two phones)**
+**Ready-to-use release (no build needed)**
+1. Grab the APK + ground station from the [latest release](https://github.com/namandhakad712/LRB-Beacon/releases).
+2. Sideload `LRB-Beacon-debug.apk` on the phone(s); run `LRB-GroundStation.exe` (or `python LRB-GroundStation.pyz`) on the laptop.
+3. Verify integrity anywhere: `python LRB-GroundStation.pyz --selftest` → `OK`.
+
+**Android app (two phones, from source)**
 1. Open `LRB-Android/` in Android Studio (Gradle wrapper is not bundled: let Studio generate it, or run `gradle wrapper`).
 2. Build & install on both phones (Android 8.0+; Bluetooth 5 hardware for Coded PHY).
 3. On first launch, confirm the capability panel: `payload selftest=true`, `LE-ExtAdv`, `CodedPHY`.
@@ -104,10 +127,26 @@ Every formula (airtime per PHY, Haversine R=6 371 008.8 m, log-distance model, W
 
 ## Research integrity features
 
-- **Byte-exact cross-platform codec** — `lrb_payload.py` is canonical; the Kotlin mirror asserts the *same* hex test vectors at every app start (`payload selftest OK`).
+- **Byte-exact cross-platform codec** — `lrb_payload.py` is canonical; the Kotlin mirror asserts the *same* hex test vectors at every app start (`payload selftest OK`) AND in CI (`PayloadVectorTest` runs before any APK is packaged).
+- **Release gates** — CI runs `lrb_payload.py --selftest` + `lrb_station.py --selftest` on the runner before packaging; a codec-drift release can never exist. Every artifact is compiled from the tagged commit.
 - **Claimed vs received PHY logged separately** — the Android SDK cannot force S=2 vs S=8; both sides record requested *and* actual PHY, and nRF Sniffer/Sniffle capture is the recommended ground truth.
+- **TX power is honest** — the UI shows the *requested* dBm (selectable +20…−21); the CSV logs requested vs stack-reported per packet.
 - **Capability fingerprinting** — manifests refuse to hide unsupported controllers; the app refuses to start unsupported modes.
 - **Crash-safe sessions** — every CSV row is flushed on write; a battery death still leaves a usable dataset with per-file SHA-256.
+
+## Field presets (the experiment design, one tap each)
+
+| Preset | PHY | Interval | Scan posture | Priors (PL0 / n) | Purpose |
+|---|---|---|---|---|---|
+| Open-Sky Baseline (LOS) | Coded S=8 | 1 s | LOW_LATENCY dual | 60 / 2.0 | reference leg, free-space-like prior |
+| Urban Canyon (NLOS) | Coded S=8 | 500 ms | LOW_LATENCY dual | 65 / 3.2 | street-canyon realism |
+| Forest / Foliage | Coded S=8 | 500 ms | LOW_LATENCY dual | 70 / 3.5 | measure canopy loss (highly moisture-dependent) |
+| Indoor Multi-Wall | Coded S=8 | 300 ms | LOW_LATENCY dual | 75 / 4.0 | per-wall attenuation steps |
+| Walk-Away Range Test | LE 1M | 100 ms | LOW_LATENCY dual | 60 / 2.6 | dense samples → fit n, PL0 |
+| SOS Endurance | Coded S=8 | 10 s | LOW_POWER dual | 60 / 2.6 | mission case: 0.063 % duty, fuel-gauge leg |
+| Laptop Ground-Station Link | LE 1M | 1 s | 1M-only | 60 / 2.6 | Windows ≤23H2 publishes uncoded 1M only |
+
+Rationale, loss-model terminology and calibration protocol: [docs/PRESETS.md](docs/PRESETS.md).
 
 ## Platform support matrix
 
