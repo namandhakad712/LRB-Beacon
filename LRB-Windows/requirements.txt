@@ -1,0 +1,5 @@
+# LRB Windows ground station
+bleak>=0.22
+# Advertiser (WinRT publisher) — Python >= 3.11 on Windows:
+# winrt-Windows.Devices.Bluetooth.Advertisement
+# winrt-Windows.Storage.Streams
