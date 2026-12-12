@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LRB Beacon</string>
+    <string name="notif_channel_name">LRB Beacon Session</string>
+    <string name="notif_channel_desc">Live status of the long-range beacon experiment</string>
+</resources>
