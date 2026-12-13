@@ -6,6 +6,7 @@
      Widget.LRB.Card token style; type via TextAppearance.LRB.*. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/scrollRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
@@ -18,7 +19,10 @@
         android:padding="@dimen/lrb_space_lg">
 
         <!-- ================= IDENTITY ================= -->
-        <com.google.android.material.card.MaterialCardView style="@style/Widget.LRB.Card">
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -49,6 +53,8 @@
         <!-- ================= FIELD PRESET ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -85,6 +91,8 @@
         <!-- ================= INSTRUMENTATION ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -115,6 +123,8 @@
         <!-- ================= TRANSMITTER ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -191,6 +201,8 @@
         <!-- ================= RECEIVER ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -246,6 +258,8 @@
         <!-- ================= SESSION ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"

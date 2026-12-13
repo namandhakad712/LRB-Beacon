@@ -13,7 +13,7 @@
     <dimen name="lrb_radius_panel">10dp</dimen>
 
     <!-- instrumentation -->
-    <dimen name="lrb_meter_height">132dp</dimen>
+    <dimen name="lrb_meter_height">150dp</dimen>
     <dimen name="lrb_chart_height">200dp</dimen>
     <dimen name="lrb_control_height">48dp</dimen>
 </resources>

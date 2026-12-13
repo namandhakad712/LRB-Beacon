@@ -54,6 +54,9 @@ class MeterView @JvmOverloads constructor(
         color = ContextCompat.getColor(context, R.color.lrb_text_faint); textSize = 10f * dp }
     private val pulsePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 2f * dp; color = 0xEE7733 }
+    private val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val legendPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ContextCompat.getColor(context, R.color.lrb_text_faint); textSize = 8.5f * dp }
 
     private var rssi: Int? = null
     private var distanceM: Double? = null
@@ -142,6 +145,24 @@ class MeterView @JvmOverloads constructor(
             val cx = pad + trackW * shownLevel
             val cy = trackTop + trackH / 2
             canvas.drawCircle(cx, cy, (6 + 22 * f) * dp, pulsePaint)
+        }
+
+        // zone legend — five chips, the operator's decoder ring for the fill
+        val legendY = height - 24f * dp
+        val legend = arrayOf(
+            0xFF2E7D32.toInt() to "excellent ≥-60",
+            0xFF1976D2.toInt() to "good ≥-75",
+            0xFFF9A825.toInt() to "degraded ≥-85",
+            0xFFEF6C00.toInt() to "1M edge ≥-96",
+            0xFFC62828.toInt() to "S8-only"
+        )
+        var lx = pad
+        for ((col, lab) in legend) {
+            chipPaint.color = col
+            canvas.drawRect(lx, legendY - 6f * dp, lx + 5f * dp, legendY + 1f * dp, chipPaint)
+            lx += 7f * dp
+            canvas.drawText(lab, lx, legendY, legendPaint)
+            lx += legendPaint.measureText(lab) + 7f * dp
         }
 
         // distance line (model estimate, clearly labeled as model)

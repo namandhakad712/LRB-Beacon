@@ -97,6 +97,10 @@ class ChartView @JvmOverloads constructor(
         canvas.drawText("1M", 17f * dp, 20f * dp, textPaint)
         chipPaint.color = colors[1]; canvas.drawRect(36f * dp, 16f * dp, 43f * dp, 20f * dp, chipPaint)
         canvas.drawText("CODED", 45f * dp, 20f * dp, textPaint)
+        // dashed floor guides are part of the legend too — one gray chip
+        chipPaint.color = Color.parseColor("#888888")
+        canvas.drawRect(76f * dp, 16f * dp, 83f * dp, 20f * dp, chipPaint)
+        canvas.drawText("floors -96/-103 dBm", 85f * dp, 20f * dp, textPaint)
 
         // packet pulse bookkeeping (counted before any early exit)
         val rx = EngineHub.rxCountNoDup.value

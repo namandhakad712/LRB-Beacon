@@ -1,0 +1,93 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LRB Field Guide — updated for v1.1.0</title><style>
+:root{--bg:#0B1020;--surf:#141B2E;--alt:#1B2438;--fg:#E7EAEE;--muted:#A8B1BC;--accent:#EE7733;--blue:#1976D2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:#7FB3E8;text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1060px;margin:0 auto;padding:0 22px}
+nav{border-bottom:1px solid #223049;position:sticky;top:0;background:rgba(11,16,32,.94);backdrop-filter:blur(6px);z-index:9}
+nav .wrap{display:flex;gap:18px;align-items:center;padding:12px 22px}
+nav b{color:var(--accent);letter-spacing:.04em}
+h1{font-size:2.1rem;margin:.4em 0}h2{font-size:1.5rem;margin:1.8em 0 .5em}h3{margin:1.4em 0 .4em;color:#CFE1F5}
+h4{margin:0 0 .5em;font-size:1.02rem;color:#CFE1F5}
+.kicker{color:var(--accent);font-weight:700;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;margin:2.2em 0 .3em}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #223049;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase}
+td.mono,.mono{font-family:ui-monospace,Consolas,monospace}
+.card{background:var(--surf);border:1px solid #223049;border-radius:14px;padding:18px;margin:10px 0}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:840px){.g2,.g3{grid-template-columns:1fr}}
+figure{margin:0}figure img{width:100%;display:block;border-radius:10px;border:1px solid #223049;background:#fff}
+figcaption{font-size:.82rem;color:var(--muted);margin-top:8px;line-height:1.5}
+.btn{display:inline-block;border:1px solid #33507A;border-radius:999px;padding:9px 18px;color:var(--fg);font-weight:600;font-size:.9rem;margin:4px 6px 4px 0}
+.btn.primary{background:var(--blue);border-color:var(--blue)}
+code{background:var(--alt);padding:1px 6px;border-radius:6px;font-size:.85em;font-family:ui-monospace,Consolas,monospace}
+footer{padding:30px 0 50px;text-align:center;color:var(--muted);font-size:.82rem}
+ul{margin:.4em 0 .9em 1.1em;padding:0}li{margin:.25em 0}
+</style></head><body><nav><div class="wrap"><b>LRB</b><a href="index.html">Explainer</a><a href="guide.html">Field guide</a><a href="paper.html">Paper</a><a href="https://github.com/namandhakad712/LRB-Beacon">GitHub</a></div></nav><main class="wrap">
+<p class="kicker">field guide · updated for v1.1.0</p>
+<h1>Run an LRB campaign</h1>
+<p>Two stock phones (Android 8+), optionally one Windows laptop as ground station. No accounts, no
+servers, no cloud — the beacon, the receiver, and the logs are all local.</p>
+
+<h3>1 · Install and grant</h3>
+<ul>
+  <li>Install <code>LRB-Beacon-debug.apk</code> (release v1.1.0) on <b>both</b> phones. The app opens with a
+  capability fingerprint of the exact radio — LE-ExtAdv, Coded PHY, 2M — logged into every session.</li>
+  <li>Grant <b>Location</b>, <b>Nearby devices</b>, and (Android 13+) <b>Notifications</b> when asked. v1.1.0
+  refuses to hard-crash if a typed foreground-service permission is missing — it logs the gap instead.</li>
+</ul>
+
+<h3>2 · Pick the preset (both phones)</h3>
+<table>
+  <tr><th>Preset</th><th>PHY</th><th>Interval</th><th>Priors (PL0 · n)</th><th>Use it for</th></tr>
+  <tr><td class="mono">open_sky</td><td>Coded S=8</td><td class="mono">1000 ms</td><td class="mono">60 · 2.0</td><td>Line-of-sight reference leg</td></tr>
+  <tr><td class="mono">urban</td><td>Coded S=8</td><td class="mono">500 ms</td><td class="mono">65 · 3.2</td><td>Street canyons, vehicles, NLOS</td></tr>
+  <tr><td class="mono">forest</td><td>Coded S=8</td><td class="mono">500 ms</td><td class="mono">70 · 3.5</td><td>Canopy / wet foliage attenuation</td></tr>
+  <tr><td class="mono">indoor</td><td>Coded S=8</td><td class="mono">300 ms</td><td class="mono">75 · 4.0</td><td>Multi-wall, last-known-position case</td></tr>
+  <tr><td class="mono">walk</td><td>LE 1M</td><td class="mono">100 ms</td><td class="mono">60 · 2.6</td><td>Walk-away regression: dense samples</td></tr>
+  <tr><td class="mono">sos</td><td>Coded S=8</td><td class="mono">10 s</td><td class="mono">60 · 2.6</td><td>Endurance leg — the real mission profile</td></tr>
+  <tr><td class="mono">laptop</td><td>LE 1M</td><td class="mono">1000 ms</td><td class="mono">60 · 2.6</td><td>Windows ground-station link (1M only)</td></tr>
+</table>
+<p class="mono" style="color:var(--muted);font-size:.82rem">priors are starting points, not truth — the
+analysis toolkit re-fits n and PL0 per site from the logged data</p>
+
+<h3>3 · Run the leg</h3>
+<ul>
+  <li><b>TX phone:</b> START TX · EXTENDED (Coded) or the legacy button for the 27-byte 1M baseline.
+  Type a message (≤ 40 chars) so packets carry proof-of-content.</li>
+  <li><b>RX phone:</b> START RX · DUAL-PHY. The meter maps RSSI between the two silicon floors
+  (−96 dBm LE 1M, −103 dBm S=8); every new unique packet pulses at the fill edge.</li>
+  <li><b>Markers:</b> log a marker at every measured distance ("25m", "50m", …) — they segment the CSV
+  for the per-leg regression.</li>
+</ul>
+
+<h3>4 · Export and analyze</h3>
+<ul>
+  <li>SHARE ZIP → <code>manifest.json</code> carries SHA-256 of every stream; four CSVs ride along
+  (adv_events, scan_events, telemetry, markers — the 91-column schema).</li>
+  <li>Drop the folder into <code>LRB-Analysis/analyze_session.py</code> — it fits per-site n and PL0,
+  computes PRR with Wilson 95 % CI, and plots the detection edge.</li>
+</ul>
+
+<h3>5 · Windows ground station</h3>
+<ul>
+  <li><code>pip install bleak</code> once, then double-click <code>LRB-GroundStation.bat</code>
+  (or <code>python LRB-GroundStation.pyz</code>).</li>
+  <li>Dark instrument UI: PHY-colored RSSI chart with dashed −96/−103 floor guides, zone-legend meter,
+  device table, dedup-colored log, editable PL0/n, SHA-256 manifest on stop.</li>
+  <li>TX phone preset <b>laptop</b> — Windows advertises uncoded LE 1M only, so the RX side logs a clean
+  claimed-vs-actual PHY record.</li>
+</ul>
+
+<h3>Troubleshooting</h3>
+<ul>
+  <li><b>No packets:</b> check BLUETOOTH_CONNECT + Location are granted (the app logs the exact gap),
+  both radios on, TX interval ≤ 4 s while debugging, and that the receiver shows the capability fingerprint
+  "LE-ExtAdv=true".</li>
+  <li><b>RX stops with screen off:</b> unfiltered scans are suspended by Android; LRB uses a
+  manufacturer-data filter so scanning survives — if it still stops, disable battery optimization for LRB.</li>
+  <li><b>App crashed?</b> v1.1.0 persists the stack trace and shows a "Last crash report" dialog with a
+  Share button on next launch — send it, it is actionable.</li>
+</ul>
+</main><footer><div class="wrap">LRB · research experiment record · MIT license · <a href="https://github.com/namandhakad712/LRB-Beacon">github.com/namandhakad712/LRB-Beacon</a></div></footer></body></html>

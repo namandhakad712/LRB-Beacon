@@ -142,6 +142,7 @@ footer{padding:26px 0 46px;text-align:center;color:var(--muted);font-size:.82rem
 code{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;
   font-family:var(--mono);font-size:.85em}
 @media (max-width:640px){.g3,.g2{grid-template-columns:1fr}}
+figure.card{padding:10px}figure.card img{width:100%;display:block;border-radius:10px;border:1px solid #2A2E33}figure.card figcaption{font-size:.8rem;color:var(--muted);margin-top:8px;line-height:1.45}
 </style>
 </head>
 <body>
@@ -149,7 +150,7 @@ code{background:var(--surface2);border:1px solid var(--line);border-radius:6px;p
 <nav class="nav"><div class="wrap">
   <a href="#top">LRB</a><a href="#why">Why</a><a href="#journey">Packet journey</a>
   <a href="#frame">Wire format</a><a href="#physics">Physics</a><a href="#presets">Presets</a>
-  <a href="#ui">Instrument UI</a><a href="#evidence">Evidence</a><a href="#download">Downloads</a>
+  <a href="#ui">Instrument UI</a><a href="#evidence">Evidence</a><a href="#paper">Paper</a><a href="#download">Downloads</a>
 </div></nav>
 
 <header class="hero" id="top"><div class="wrap">
@@ -162,13 +163,15 @@ code{background:var(--surface2);border:1px solid var(--line);border-radius:6px;p
   <div class="badges">
     <span class="badge">wire-format tests <b>5/5</b></span>
     <span class="badge">codec <b>byte-identical</b> Kotlin ⇄ Python</span>
-    <span class="badge">release <b>v1.0.0</b></span>
+    <span class="badge">release <b>v1.1.0</b></span>
+    <span class="badge">launch smoke test <b>7/7</b></span>
     <span class="badge">references <b>47</b></span>
   </div>
   <div class="cta">
-    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.0.0">Download APK · EXE · pyz</a>
+    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.0.0">Download APK · Ground Station · Paper</a>
     <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon">GitHub repository</a>
-    <a class="btn" href="#physics">Explore the physics ↓</a>
+    <a class="btn" href="#paper">Research paper ↓</a>
+    <a class="btn" href="guide.html">Field guide</a>
   </div>
 </div></header>
 
@@ -418,21 +421,46 @@ code{background:var(--surface2);border:1px solid var(--line);border-radius:6px;p
   </div>
 </section>
 
-<section id="download">
-  <p class="kicker">08 · get it running</p>
-  <h2>Download & run</h2>
+<section id="paper">
+  <p class="kicker">08 · the research</p>
+  <h2>Research paper — 15 pages, 47 verified references</h2>
+  <p class="muted">The paper (background, protocol design, link-budget theory, measurement framework,
+  campaign procedure) is generated from the same <code>LinkMath</code>/<code>lrb_payload</code> sources
+  that run on the phones — every figure is computed, not drawn.</p>
   <div class="grid g3">
-    <div class="card"><h4>📱 Android app</h4><p><code>LRB-Beacon-debug.apk</code> — sideload, grant location +
-      nearby-devices, pick a preset, start TX/RX. Debug-signed research build.</p></div>
-    <div class="card"><h4>🖥️ Windows ground station</h4><p><code>LRB-GroundStation.exe</code> — single-file Tk GUI
-      (PyInstaller): meter, device table, dedup log, editable PL0/n, SHA-256 manifest on stop. Needs a BLE adapter.</p></div>
-    <div class="card"><h4>🐍 Portable zipapp</h4><p><code>LRB-GroundStation.pyz</code> — sources-only; run
-      <code>python LRB-GroundStation.pyz</code> after <code>pip install bleak</code>. Linux/macOS-friendly.</p></div>
+    <figure class="card"><img src="assets/figures/f1_detection_range.png" alt="Detection range model" loading="lazy">
+      <figcaption><b>Fig. 1</b> — detection range: RSSI vs distance (PL0 60 dB · n 2.6) with the −96 / −103 dBm silicon floors.</figcaption></figure>
+    <figure class="card"><img src="assets/figures/f4_architecture.png" alt="System architecture" loading="lazy">
+      <figcaption><b>Fig. 4</b> — end-to-end architecture: telemetry → codec → radio → scanner → instrument → CSV.</figcaption></figure>
+    <figure class="card"><img src="assets/figures/f3_battery_runtime.png" alt="Battery runtime projection" loading="lazy">
+      <figcaption><b>Fig. 3</b> — projected SOS-endurance runtime vs beacon interval on the emergency reserve.</figcaption></figure>
   </div>
   <div class="cta" style="justify-content:flex-start">
-    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.0.0">Release v1.0.0</a>
+    <a class="btn primary" href="paper.html">Open the paper (all 7 figures)</a>
+    <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/releases/download/v1.1.0/LRB-Research-Paper.pdf">Download PDF</a>
+    <a class="btn" href="guide.html">Field guide</a>
+  </div>
+</section>
+
+<section id="download">
+  <p class="kicker">09 · get it running</p>
+  <h2>Download & run</h2>
+  <div class="grid g3">
+    <div class="card"><h4>Android app — v1.1.0</h4><p><code>LRB-Beacon-debug.apk</code> (5.9 MB) — <b>fixes the
+      v1.0.0 launch crash</b> (missing <code>layout_width</code> on the main-layout cards; now guarded by a
+      Robolectric launch smoke test, 7/7 green). Sideload, grant location + nearby-devices, pick a preset, start TX/RX.</p></div>
+    <div class="card"><h4>Windows ground station</h4><p><code>LRB-GroundStation.pyz</code> + <code>.bat</code> launcher —
+      dark instrument GUI with a live PHY-colored RSSI chart, zone-legend meter, device table, dedup log,
+      editable PL0/n, SHA-256 manifest. Double-click the <code>.bat</code> (Python 3.8+ from python.org).</p></div>
+    <div class="card"><h4>Research paper</h4><p><code>LRB-Research-Paper.pdf</code> — 15 pages, 47 verified
+      references (R1–R47), 7 computed figures. Bundled on the release page and readable above.</p></div>
+  </div>
+  <div class="cta" style="justify-content:flex-start">
+    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.1.0">Release v1.1.0</a>
     <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/tree/main/docs">Read the docs</a>
     <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/blob/main/README_LRB.md">Verified key facts & limitations</a>
+  </div>
+  <p class="mono" style="font-size:.78rem;color:var(--muted)">SHA-256 · apk 9c110ca9…99e39df53da1e · pyz 3079f20d…5b3046f18b85ba179a3cb454f44b7d643dfd2e · paper on the release page
   </div>
 </section>
 

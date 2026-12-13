@@ -21,7 +21,39 @@ class LrbApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        installCrashReporter()
         EngineHub.init(this)
+    }
+
+    /** Crash forensics for remote field debugging: the last uncaught exception
+     *  is persisted app-privately and surfaced by the Activity on next launch.
+     *  Without this, a device-specific crash that the build sandbox cannot
+     *  reproduce stays invisible to everyone. */
+    private fun installCrashReporter() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            try {
+                val f = java.io.File(getExternalFilesDir(null), CRASH_FILE)
+                val ts = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                    .format(java.util.Date())
+                f.writeText("crash_at=$ts\nthread=${thread.name}\n" +
+                    android.util.Log.getStackTraceString(e))
+            } catch (_: Exception) {}
+            previous?.uncaughtException(thread, e)
+        }
+    }
+
+    companion object {
+        private const val CRASH_FILE = "crash_last.txt"
+
+        /** Last persisted crash (raw stack) or null. */
+        fun lastCrashText(context: Context): String? =
+            java.io.File(context.getExternalFilesDir(null), CRASH_FILE)
+                .takeIf { it.exists() && it.length() > 0 }?.readText()
+
+        fun clearCrash(context: Context) {
+            java.io.File(context.getExternalFilesDir(null), CRASH_FILE).delete()
+        }
     }
 }
 
