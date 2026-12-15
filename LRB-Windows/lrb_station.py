@@ -393,6 +393,8 @@ def run_gui():
 
     animate_link()
 
+    last_pkt = [0.0]  # monotonic time of the last received packet (watchdog)
+
     # ---- devices + log ----------------------------------------------------
     body = ttk.Frame(root)
     body.pack(fill="both", expand=True, padx=10, pady=4)
@@ -474,6 +476,7 @@ def run_gui():
             note=entries["note"].get().strip(),
             events=q)
         session[0] = s
+        last_pkt[0] = time.monotonic()
         s.start()
         status_lbl.config(text=f"LISTENING → {outdir}")
         draw_dot("#2E7D32")
@@ -490,6 +493,16 @@ def run_gui():
 
     # ---- UI pump ----------------------------------------------------------
     def poll():
+        # no-packet watchdog: a session that hears silence for 90 s is almost
+        # always a beacon-side fault (TX stalled / out of range / wrong PHY) —
+        # surface it in the log instead of sitting quietly
+        if session[0] is not None and last_pkt[0] and \
+                time.monotonic() - last_pkt[0] > 90:
+            log_text.insert("end",
+                "  !! no packets for 90s — beacon silent? check TX phone, PHY, range\n",
+                "err")
+            log_text.see("end")
+            last_pkt[0] = time.monotonic()
         try:
             while True:
                 ev = q.get_nowait()
@@ -519,6 +532,7 @@ def run_gui():
                                     f"uniq {session[0].n_unique} · "
                                     f"{(time.monotonic()-session[0].t_start):.1f}s")
                     spawn_packet_dot(ev["phy"], ev["dup"])
+                    last_pkt[0] = time.monotonic()
                 elif ev["type"] == "error":
                     log_text.insert("end", f"ERROR: {ev['msg']}\n", "err")
                     log_text.see("end")
