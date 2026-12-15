@@ -88,6 +88,9 @@ class MeterView @JvmOverloads constructor(
         }
     }
 
+    /** Test hook: the last pushed RSSI value. */
+    val currentRssiForTest: Int? get() = rssi
+
     private fun kick() { postInvalidateDelayed(16) }
 
     private fun zoneColor(dbm: Int): Int = when {
@@ -147,8 +150,8 @@ class MeterView @JvmOverloads constructor(
             canvas.drawCircle(cx, cy, (6 + 22 * f) * dp, pulsePaint)
         }
 
-        // zone legend — five chips, the operator's decoder ring for the fill
-        val legendY = height - 24f * dp
+        // zone legend — five chips decode the fill color at a glance
+        val legendY = height - 30f * dp
         val legend = arrayOf(
             0xFF2E7D32.toInt() to "excellent ≥-60",
             0xFF1976D2.toInt() to "good ≥-75",
@@ -159,10 +162,11 @@ class MeterView @JvmOverloads constructor(
         var lx = pad
         for ((col, lab) in legend) {
             chipPaint.color = col
-            canvas.drawRect(lx, legendY - 6f * dp, lx + 5f * dp, legendY + 1f * dp, chipPaint)
-            lx += 7f * dp
-            canvas.drawText(lab, lx, legendY, legendPaint)
-            lx += legendPaint.measureText(lab) + 7f * dp
+            canvas.drawRoundRect(
+                RectF(lx, legendY - 5f * dp, lx + 6f * dp, legendY + 5f * dp),
+                2f * dp, 2f * dp, chipPaint)
+            canvas.drawText(lab, lx + 9f * dp, legendY + 3f * dp, legendPaint)
+            lx += 9f * dp + legendPaint.measureText(lab) + 6f * dp
         }
 
         // distance line (model estimate, clearly labeled as model)
