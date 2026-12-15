@@ -102,6 +102,11 @@
                     android:id="@+id/meter"
                     android:layout_width="match_parent"
                     android:layout_height="@dimen/lrb_meter_height" />
+                <dev.lrb.beacon.ui.PacketLinkView
+                    android:id="@+id/packetLink"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/lrb_link_height"
+                    android:layout_marginTop="@dimen/lrb_space_sm" />
                 <dev.lrb.beacon.ui.ChartView
                     android:id="@+id/chart"
                     android:layout_width="match_parent"
