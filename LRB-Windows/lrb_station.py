@@ -493,6 +493,24 @@ def run_gui():
 
     # ---- UI pump ----------------------------------------------------------
     def poll():
+        # live silence-age readout: between packets the counter line must keep
+        # moving and show the silence age *before* it reaches the 90 s watchdog
+        # threshold, so a dying link is seen as it happens, not after
+        if session[0] is not None and last_pkt[0] and \
+                session[0].thread.is_alive():
+            age = time.monotonic() - last_pkt[0]
+            base = f"pkts {session[0].n_rows} · uniq {session[0].n_unique} · "
+            if age > 90:
+                counters.config(text=base + f"SILENCE {age:.0f}s — "
+                                             "watchdog armed",
+                                foreground="#EF5350")
+            elif age > 45:
+                counters.config(text=base + f"last packet {age:.0f}s ago",
+                                foreground="#EE7733")
+            else:
+                counters.config(text=base +
+                                f"{(time.monotonic()-session[0].t_start):.1f}s",
+                                foreground="#E7EAEE")
         # no-packet watchdog: a session that hears silence for 90 s is almost
         # always a beacon-side fault (TX stalled / out of range / wrong PHY) —
         # surface it in the log instead of sitting quietly
@@ -503,6 +521,7 @@ def run_gui():
                 "err")
             log_text.see("end")
             last_pkt[0] = time.monotonic()
+            counters.config(foreground="#E7EAEE")
         try:
             while True:
                 ev = q.get_nowait()
@@ -530,7 +549,8 @@ def run_gui():
                         draw_meter(best["rssi"], lbl)
                     counters.config(text=f"pkts {session[0].n_rows} · "
                                     f"uniq {session[0].n_unique} · "
-                                    f"{(time.monotonic()-session[0].t_start):.1f}s")
+                                    f"{(time.monotonic()-session[0].t_start):.1f}s",
+                                    foreground="#E7EAEE")
                     spawn_packet_dot(ev["phy"], ev["dup"])
                     last_pkt[0] = time.monotonic()
                 elif ev["type"] == "error":
