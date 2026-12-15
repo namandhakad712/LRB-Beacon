@@ -133,16 +133,32 @@ class ScanSession:
     # -- worker ------------------------------------------------------------
     def _run(self):
         """Every failure path posts an error event — the GUI must never sit
-        'LISTENING' on a dead worker, and _finalize always runs."""
-        try:
-            self._run_inner()
-        except Exception as e:
-            self.events.put({"type": "error", "msg": f"session: {e}"})
-        finally:
+        'LISTENING' on a dead worker, and _finalize always runs. Transient
+        BLE stack faults (adapter hiccup, race at session start) retry up to
+        3 times before giving up; already-logged rows are never truncated."""
+        self._write_header()
+        attempts = 3
+        for i in range(attempts):
             try:
-                self._finalize()
+                self._run_inner()
+                break
             except Exception as e:
-                self.events.put({"type": "error", "msg": f"finalize: {e}"})
+                if self.stop_flag.is_set() or i == attempts - 1:
+                    self.events.put({"type": "error", "msg": f"session: {e}"})
+                else:
+                    self.events.put({"type": "error",
+                                     "msg": f"scan retry {i + 1}/{attempts} after: {e}"})
+                    time.sleep(2.0)
+            finally:
+                if i == attempts - 1:
+                    try:
+                        self._finalize()
+                    except Exception as e:
+                        self.events.put({"type": "error", "msg": f"finalize: {e}"})
+
+    def _write_header(self):
+        with open(self.csv_path, "w", newline="") as f:
+            csv.writer(f).writerow(SCAN_HEADER.split(","))
 
     def _run_inner(self):
         try:
@@ -151,8 +167,6 @@ class ScanSession:
             self.events.put({"type": "error",
                              "msg": "bleak is required: pip install bleak"})
             return
-        with open(self.csv_path, "w", newline="") as f:
-            csv.writer(f).writerow(SCAN_HEADER.split(","))
 
         import asyncio
 
@@ -250,34 +264,26 @@ def run_gui():
     MONO_S = ("Consolas", 9)
     UI = ("Segoe UI", 9)
 
-    # Instrument dark theme — the same tokens as the Android app and paper
-    # figures, so phone and ground station read as one instrument system.
-    BG, SURF, ALT = "#101214", "#1A1D21", "#22262B"
-    FG, FG_DIM, ACCENT = "#E7EAEE", "#A8B1BC", "#EE7733"
-    PHY_1M_COLOR, PHY_CODED_COLOR = "#0077BB", "#EE7733"
-
     root = tk.Tk()
     root.title("LRB Ground Station — long-range beacon research instrument")
-    root.geometry("1060x780")
-    root.minsize(860, 620)
+    root.geometry("960x780")
+    root.minsize(760, 620)
+    # Instrument dark theme — the same tokens as the Android app and paper
+    # figures, so the ground station reads as the same instrument family.
+    BG, ALT, FG, DIM, ACCENT = "#101214", "#1A1D21", "#E7EAEE", "#A8B1BC", "#EE7733"
     root.configure(bg=BG)
     style = ttk.Style(root)
     style.theme_use("clam")
     style.configure(".", background=BG, foreground=FG, fieldbackground=ALT,
-                    bordercolor=ALT, lightcolor=SURF, darkcolor=SURF, troughcolor=ALT)
+                    bordercolor=ALT, lightcolor=ALT, darkcolor=ALT, troughcolor=ALT)
     style.configure("TFrame", background=BG)
-    style.configure("TLabelframe", background=BG, foreground=FG, bordercolor=ALT)
+    style.configure("TLabel", background=BG, foreground=FG)
+    style.configure("TLabelframe", background=BG, foreground=DIM, bordercolor=ALT)
     style.configure("TLabelframe.Label", background=BG, foreground=ACCENT,
                     font=("Segoe UI", 9, "bold"))
-    style.configure("TLabel", background=BG, foreground=FG)
     style.configure("TButton", background=ALT, foreground=FG, padding=(10, 5))
-    style.map("TButton",
-              background=[("active", "#2E343B"), ("disabled", ALT)],
-              foreground=[("disabled", FG_DIM)])
+    style.map("TButton", background=[("active", "#2E343B")])
     style.configure("TEntry", fieldbackground=ALT, foreground=FG, insertcolor=FG)
-    style.map("TEntry",
-              fieldbackground=[("readonly", ALT), ("disabled", ALT)],
-              foreground=[("disabled", FG_DIM)])
 
     q: "queue.Queue[dict]" = queue.Queue()
     session: list = [None]  # mutable holder
@@ -300,7 +306,7 @@ def run_gui():
     draw_dot("#8A929D")
 
     # ---- meter ------------------------------------------------------------
-    meter = tk.Canvas(root, height=142, bg="#16181B", highlightthickness=0)
+    meter = tk.Canvas(root, height=118, bg="#16181B", highlightthickness=0)
     meter.pack(fill="x", padx=10, pady=(2, 4))
 
     def draw_meter(rssi, dev_label):
@@ -330,81 +336,62 @@ def run_gui():
                                   fill="#79828D", font=MONO_S, text=tag)
             meter.create_text(w - pad, 16, anchor="e", fill="#E7EAEE", font=MONO,
                               text=f"{rssi} dBm")
-        # zone legend — same decoder ring as the Android MeterView
-        legend = [("#2E7D32", "excellent ≥-60"), ("#1976D2", "good ≥-75"),
-                  ("#F9A825", "degraded ≥-85"), ("#EF6C00", "1M edge ≥-96"),
-                  ("#C62828", "S8-only")]
-        lx = pad
-        for col, lab in legend:
-            meter.create_rectangle(lx, 92, lx + 6, 99, fill=col, outline="")
-            lx += 9
-            meter.create_text(lx, 95, anchor="w", fill="#79828D", font=MONO_S, text=lab)
-            lx += 7 * len(lab) + 12
-        meter.create_text(pad, 118, anchor="w", fill="#79828D", font=MONO_S,
+        meter.create_text(pad, 100, anchor="w", fill="#79828D", font=MONO_S,
                           text=dev_label)
 
     draw_meter(None, "strongest unique device shown · floors: nRF52840-class −96 (1M) / −103 (S8)")
 
-    # ---- live RSSI chart (unique packets, colored per PHY) -----------------
-    chart = tk.Canvas(root, height=120, bg="#16181B", highlightthickness=0)
-    chart.pack(fill="x", padx=10, pady=(0, 4))
-    rssi_hist = []   # uniq packets only: (rssi, phy)
-    RSSI_MIN, RSSI_MAX = -127.0, -40.0
+    # ---- live link view (one dot = one real received packet) ---------------
+    link = tk.Canvas(root, height=84, bg="#101214", highlightthickness=0)
+    link.pack(fill="x", padx=10, pady=(0, 2))
+    PHY_DOT = {0: "#0077BB", 1: "#3C9EEA", 2: "#EE7733", 3: "#EE7733"}
 
-    def draw_chart():
-        chart.delete("all")
-        w = chart.winfo_width() or 1000
-        h = chart.winfo_height() or 120
-        pad = 14
-        top, bottom = 16, h - 18
-        vspan = RSSI_MAX - RSSI_MIN
+    def draw_link_static():
+        link.delete("static")
+        w = link.winfo_width() or 900
+        link.create_text(12, 12, anchor="w", fill="#A8B1BC", font=MONO_S,
+                         text="LIVE LINK — one dot = one real received packet · "
+                              "gray = duplicate", tags="static")
+        midy = 54
+        link.create_rectangle(18, midy - 20, 46, midy + 20, outline="#79828D",
+                              width=2, tags="static")
+        link.create_text(32, midy + 32, text="beacon (field)", fill="#79828D",
+                         font=MONO_S, tags="static")
+        for x in range(52, w - 60, 14):
+            link.create_line(x, midy, x + 7, midy, fill="#3A4046", tags="static")
+        link.create_rectangle(w - 56, midy - 22, w - 20, midy + 22, outline="#EE7733",
+                              width=2, tags="static")
+        link.create_text(w - 38, midy + 34, text="RX (this station)", fill="#A8B1BC",
+                         font=MONO_S, tags="static")
 
-        def y_of(rssi):
-            return top + (RSSI_MAX - rssi) * (bottom - top) / vspan
+    link.bind("<Configure>", lambda e: draw_link_static())
+    draw_link_static()
 
-        for i in range(5):
-            y = top + (bottom - top) * i / 4
-            chart.create_line(pad, y, w - pad, y, fill="#2A2E33")
-        for dbm, tag in ((SILICON_FLOOR_1M, "1M floor -96"),
-                         (SILICON_FLOOR_S8, "S8 floor -103")):
-            y = y_of(dbm)
-            chart.create_line(pad, y, w - pad, y, fill="#55888888", dash=(4, 4))
-            chart.create_text(w - pad, y - 8, anchor="e", fill="#79828D",
-                              font=MONO_S, text=tag)
-        chart.create_text(pad, 4, anchor="w", fill="#79828D", font=MONO_S,
-                          text="RSSI dBm — unique packets")
-        chart.create_rectangle(pad, h - 12, pad + 7, h - 5, fill=PHY_1M_COLOR, outline="")
-        chart.create_text(pad + 10, h - 8, anchor="w", fill="#79828D", font=MONO_S, text="1M")
-        chart.create_rectangle(pad + 34, h - 12, pad + 41, h - 5, fill=PHY_CODED_COLOR, outline="")
-        chart.create_text(pad + 44, h - 8, anchor="w", fill="#79828D", font=MONO_S, text="CODED")
-        chart.create_text(pad + 110, h - 8, anchor="w", fill="#79828D", font=MONO_S,
-                          text=f"n={len(rssi_hist)}")
-        if len(rssi_hist) >= 2:
-            n = len(rssi_hist)
-            x_step = (w - 2 * pad) / max(n - 1, 1)
+    flying = []  # [item_id, x, y, target_x]
 
-            def flush(pts, phy):
-                if len(pts) >= 2:
-                    chart.create_line(*pts, width=2, smooth=True,
-                                      fill=(PHY_CODED_COLOR if phy >= 2 else PHY_1M_COLOR))
+    def spawn_packet_dot(phy, dup):
+        color = "#79828D" if dup else PHY_DOT.get(phy, "#8A929D")
+        w = link.winfo_width() or 900
+        x0, y0 = 52 + (w - 118) * 0.25, 40
+        item = link.create_oval(x0, y0, x0 + 6, y0 + 6, fill=color, outline="")
+        flying.append([item, x0, y0, w - 44])
 
-            prev_phy = rssi_hist[0][1]
-            pts = []
-            for i, (rssi, phy) in enumerate(rssi_hist):
-                x, y = pad + i * x_step, y_of(rssi)
-                if phy != prev_phy:
-                    flush(pts, prev_phy)
-                    pts = [(x, y)]
-                    prev_phy = phy
-                else:
-                    pts.append((x, y))
-            flush(pts, prev_phy)
-            lx, ly = pad + (n - 1) * x_step, y_of(rssi_hist[-1][0])
-            chart.create_oval(lx - 3, ly - 3, lx + 3, ly + 3,
-                              fill=(PHY_CODED_COLOR if rssi_hist[-1][1] >= 2 else PHY_1M_COLOR),
-                              outline="")
+    def animate_link():
+        for f in list(flying):
+            item, x, y, tx = f
+            if x < tx - 6:
+                x = min(tx, x + 7)
+                link.coords(item, x, y, x + 6, y + 6)
+                f[1] = x
+            else:
+                link.delete(item)
+                flying.remove(f)
+                b = link.create_oval(tx - 8, y - 8, tx + 14, y + 14,
+                                     outline="#EE7733", width=2)
+                link.after(450, lambda b=b: link.delete(b))
+        link.after(33, animate_link)
 
-    draw_chart()
+    animate_link()
 
     # ---- devices + log ----------------------------------------------------
     body = ttk.Frame(root)
@@ -528,14 +515,10 @@ def run_gui():
                                f"{'' if best['distance'] is None else format(best['distance'], '.0f') + ' m (' + best['method'] + ')'}"
                                f" · batt {best['batt']}%")
                         draw_meter(best["rssi"], lbl)
-                    if not ev["dup"]:
-                        rssi_hist.append((ev["rssi"], ev["phy"]))
-                        if len(rssi_hist) > 240:
-                            del rssi_hist[:len(rssi_hist) - 240]
-                        draw_chart()
-                    prr = (session[0].n_unique / session[0].n_rows) if session[0].n_rows else 0.0
-                    counters.config(text=f"pkts {session[0].n_rows} · uniq {session[0].n_unique} "
-                                    f"· PRR {prr:.2f} · {(time.monotonic()-session[0].t_start):.1f}s")
+                    counters.config(text=f"pkts {session[0].n_rows} · "
+                                    f"uniq {session[0].n_unique} · "
+                                    f"{(time.monotonic()-session[0].t_start):.1f}s")
+                    spawn_packet_dot(ev["phy"], ev["dup"])
                 elif ev["type"] == "error":
                     log_text.insert("end", f"ERROR: {ev['msg']}\n", "err")
                     log_text.see("end")
