@@ -69,6 +69,7 @@ object EngineHub {
     val log = MutableStateFlow<List<String>>(emptyList())
     val capabilities = MutableStateFlow<CapReport?>(null)
     val txRunning = MutableStateFlow(false)
+    val txStalled = MutableStateFlow(false)
     val rxRunning = MutableStateFlow(false)
     val txCount = MutableStateFlow(0L)
     val rxCount = MutableStateFlow(0L)
