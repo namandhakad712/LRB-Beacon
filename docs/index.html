@@ -163,12 +163,12 @@ figure.card{padding:10px}figure.card img{width:100%;display:block;border-radius:
   <div class="badges">
     <span class="badge">wire-format tests <b>5/5</b></span>
     <span class="badge">codec <b>byte-identical</b> Kotlin ⇄ Python</span>
-    <span class="badge">release <b>v1.1.0</b></span>
+    <span class="badge">release <b>v1.1.1</b></span>
     <span class="badge">launch smoke test <b>7/7</b></span>
     <span class="badge">references <b>47</b></span>
   </div>
   <div class="cta">
-    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.1.0">Download APK · Ground Station · Paper</a>
+    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.1.1">Download APK · Ground Station · Paper</a>
     <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon">GitHub repository</a>
     <a class="btn" href="#paper">Research paper ↓</a>
     <a class="btn" href="guide.html">Field guide</a>
@@ -437,7 +437,7 @@ figure.card{padding:10px}figure.card img{width:100%;display:block;border-radius:
   </div>
   <div class="cta" style="justify-content:flex-start">
     <a class="btn primary" href="paper.html">Open the paper (all 7 figures)</a>
-    <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/releases/download/v1.1.0/LRB-Research-Paper.pdf">Download PDF</a>
+    <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/releases/download/v1.1.1/LRB-Research-Paper.pdf">Download PDF</a>
     <a class="btn" href="guide.html">Field guide</a>
   </div>
 </section>
@@ -445,8 +445,18 @@ figure.card{padding:10px}figure.card img{width:100%;display:block;border-radius:
 <section id="download">
   <p class="kicker">09 · get it running</p>
   <h2>Download & run</h2>
+  <div class="card" style="margin:14px 0;border-left:3px solid var(--warn)">
+    <h4>What's new — v1.1.1 · December 15, 2026 (watchdog field build)</h4>
+    <p><b>Windows ground station:</b> the status line keeps counting between packets and shows
+    live silence age — <code>last packet Ns ago</code> (orange past 45 s), escalating to a red
+    <code>SILENCE Ns — watchdog armed</code> past the 90 s watchdog threshold; packet arrival
+    resets it. A dying link is visible while it happens. <b>Android app:</b> rebuilt as
+    v1.1.1 (versionCode 3) from the same verified code — launch-crash fix, live packet-flow
+    animation, TX-stall watchdog, five-zone legend, immersive UI. Both binaries were rebuilt
+    this session; the SHA-256 line below is computed from the exact release bytes.</p>
+  </div>
   <div class="grid g3">
-    <div class="card"><h4>Android app — v1.1.0</h4><p><code>LRB-Beacon-debug.apk</code> (5.9 MB) — <b>fixes the
+    <div class="card"><h4>Android app — v1.1.1</h4><p><code>LRB-Beacon-debug.apk</code> (5.9 MB) — <b>fixes the
       v1.0.0 launch crash</b> (guarded permanently by a Robolectric launch smoke test that inflates the real
       UI on JVM). New in this build: a <b>live packet-flow animation</b> — one dot per real advertised packet
       streams out of the TX station and arrivals burst at the RX station, colored by the PHY the stack actually
@@ -462,11 +472,11 @@ figure.card{padding:10px}figure.card img{width:100%;display:block;border-radius:
       references (R1–R47), 7 computed figures. Bundled on the release page and readable above.</p></div>
   </div>
   <div class="cta" style="justify-content:flex-start">
-    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.1.0">Release v1.1.0</a>
+    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.1.1">Release v1.1.1</a>
     <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/tree/main/docs">Read the docs</a>
     <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/blob/main/README_LRB.md">Verified key facts & limitations</a>
   </div>
-  <p class="mono" style="font-size:.78rem;color:var(--muted)">SHA-256 · apk 95f5bc1c…b7fadac31 · pyz edf57a10…d68837 · paper on the release page
+  <p class="mono" style="font-size:.78rem;color:var(--muted)">SHA-256 · apk 2dd7dcda…ff470184 · pyz 1af1bda1…2a05ad4e · paper on the release page
   </div>
 </section>
 
