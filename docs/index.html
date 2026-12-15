@@ -168,7 +168,7 @@ figure.card{padding:10px}figure.card img{width:100%;display:block;border-radius:
     <span class="badge">references <b>47</b></span>
   </div>
   <div class="cta">
-    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.0.0">Download APK · Ground Station · Paper</a>
+    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.1.0">Download APK · Ground Station · Paper</a>
     <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon">GitHub repository</a>
     <a class="btn" href="#paper">Research paper ↓</a>
     <a class="btn" href="guide.html">Field guide</a>
@@ -447,11 +447,17 @@ figure.card{padding:10px}figure.card img{width:100%;display:block;border-radius:
   <h2>Download & run</h2>
   <div class="grid g3">
     <div class="card"><h4>Android app — v1.1.0</h4><p><code>LRB-Beacon-debug.apk</code> (5.9 MB) — <b>fixes the
-      v1.0.0 launch crash</b> (missing <code>layout_width</code> on the main-layout cards; now guarded by a
-      Robolectric launch smoke test, 7/7 green). Sideload, grant location + nearby-devices, pick a preset, start TX/RX.</p></div>
+      v1.0.0 launch crash</b> (guarded permanently by a Robolectric launch smoke test that inflates the real
+      UI on JVM). New in this build: a <b>live packet-flow animation</b> — one dot per real advertised packet
+      streams out of the TX station and arrivals burst at the RX station, colored by the PHY the stack actually
+      used — plus the five-zone meter legend, edge-to-edge immersive UI, and a crash self-report dialog
+      (device-specific crashes are captured on-device and copyable on next launch). Sideload, grant location +
+      nearby-devices, pick a preset, start TX/RX.</p></div>
     <div class="card"><h4>Windows ground station</h4><p><code>LRB-GroundStation.pyz</code> + <code>.bat</code> launcher —
-      dark instrument GUI with a live PHY-colored RSSI chart, zone-legend meter, device table, dedup log,
-      editable PL0/n, SHA-256 manifest. Double-click the <code>.bat</code> (Python 3.8+ from python.org).</p></div>
+      full dark instrument theme, <b>live link view</b> (dots fly into the RX station for every received
+      packet, gray for duplicates), PHY-colored RSSI chart with dashed −96/−103 floor guides, zone-legend
+      meter, device table, dedup log, editable PL0/n, SHA-256 manifest, and automatic retry on transient BLE
+      stack faults. Double-click the <code>.bat</code> (Python 3.8+ from python.org).</p></div>
     <div class="card"><h4>Research paper</h4><p><code>LRB-Research-Paper.pdf</code> — 15 pages, 47 verified
       references (R1–R47), 7 computed figures. Bundled on the release page and readable above.</p></div>
   </div>
@@ -460,7 +466,7 @@ figure.card{padding:10px}figure.card img{width:100%;display:block;border-radius:
     <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/tree/main/docs">Read the docs</a>
     <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/blob/main/README_LRB.md">Verified key facts & limitations</a>
   </div>
-  <p class="mono" style="font-size:.78rem;color:var(--muted)">SHA-256 · apk 9c110ca9…99e39df53da1e · pyz 3079f20d…5b3046f18b85ba179a3cb454f44b7d643dfd2e · paper on the release page
+  <p class="mono" style="font-size:.78rem;color:var(--muted)">SHA-256 · apk 9e335c44…e4fb69585e · pyz 68660d0c…d96b746f18 · paper on the release page
   </div>
 </section>
 
