@@ -49,9 +49,18 @@ class BeaconForegroundService : Service() {
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var locJob: kotlinx.coroutines.Job? = null
+
+    // TX-stall watchdog state — field captures (Xiaomi/MTK) showed the
+    // advertiser going silently dead while txRunning stayed true. The
+    // watchdog watches the REAL packet counter: no advance for 20 s while
+    // TX is on => loud, honest warning instead of a silently useless session.
+    private var lastTxCountSeen = -1L
+    private var lastTxAdvanceMs = 0L
+
     private val notifTicker = object : Runnable {
         override fun run() {
             updateNotification()
+            checkTxStall()
             mainHandler.postDelayed(this, 2000)
         }
     }
@@ -98,6 +107,33 @@ class BeaconForegroundService : Service() {
         try { wakeLock?.acquire(6 * 60 * 60 * 1000L) } catch (_: Exception) {}
     }
 
+    /** Watch the real txCount: if TX is supposed to be running but no packet
+     *  has been advertised for 20 s (well above any preset interval), flag
+     *  [EngineHub.txStalled] once and log the diagnosis. Resets itself the
+     *  moment the counter moves again. */
+    private fun checkTxStall() {
+        val c = EngineHub.txCount.value
+        if (!EngineHub.txRunning.value) {
+            EngineHub.txStalled.value = false
+            lastTxCountSeen = -1L
+            return
+        }
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (c != lastTxCountSeen) {
+            lastTxCountSeen = c
+            lastTxAdvanceMs = now
+            EngineHub.txStalled.value = false
+        } else if (lastTxAdvanceMs > 0 && now - lastTxAdvanceMs > 20_000) {
+            if (!EngineHub.txStalled.value) {
+                EngineHub.txStalled.value = true
+                EngineHub.appendLog(
+                    "TX STALLED — no advertised packet for " +
+                        ((now - lastTxAdvanceMs) / 1000) +
+                        "s (OEM throttle or stack failure; try LEGACY mode or another PHY)")
+            }
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         if (action == ACTION_STOP_ALL) {
@@ -137,6 +173,9 @@ class BeaconForegroundService : Service() {
                     txDbm = intent.getIntExtra("txDbm",
                         android.bluetooth.le.AdvertisingSetParameters.TX_POWER_HIGH)
                 )
+                // fresh watchdog baseline for the new advertising session
+                lastTxCountSeen = -1L
+                lastTxAdvanceMs = android.os.SystemClock.elapsedRealtime()
                 val ok = advertiser?.start(adapter, cfg) ?: false
                 EngineHub.txRunning.value = ok
                 EngineHub.appendLog(if (ok) "TX config $cfg" else "TX start rejected")
