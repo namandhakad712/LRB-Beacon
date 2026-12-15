@@ -172,14 +172,19 @@ class PacketLinkView @JvmOverloads constructor(
         drawStation(canvas, txX, midY, stationW, stationH, "TX", tx, hue1M)
         drawStation(canvas, rxX, midY, stationW, stationH, "RX", rx, hueCoded)
 
-        // status line
+        // status line — TX-stall turns it red: the advertiser looks "running"
+        // but the packet counter is frozen (seen on Xiaomi/MTK in the field)
+        val stalled = tx && EngineHub.txStalled.value
         val status = when {
+            stalled -> "TX STALLED — advertiser silent 20s+ (OEM throttle? try LEGACY or another PHY)"
             tx && rx -> "REPEATER MODE — this phone is both sides"
             tx -> "TX LIVE — one dot per advertised packet"
             rx -> "LISTENING" + if (lastRxUnix == 0L || now - lastRxUnix > 4000)
                 " — no packets yet" else ""
             else -> "IDLE — start TX (beacon) or RX (rescuer) below"
         }
+        labelPaint.color = if (stalled) Color.parseColor("#C62828")
+            else ContextCompat.getColor(context, R.color.lrb_text_secondary)
         canvas.drawText(status, pad, 15f * dp, labelPaint)
 
         // live counters (mono — machine truth)
