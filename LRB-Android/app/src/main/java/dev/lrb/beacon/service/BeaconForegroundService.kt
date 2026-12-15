@@ -11,7 +11,6 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import dev.lrb.beacon.EngineHub
 import dev.lrb.beacon.MainActivity
 import dev.lrb.beacon.ble.AdvertiserEngine
@@ -115,6 +114,7 @@ class BeaconForegroundService : Service() {
         }
         if (!startAsForeground()) {
             // typed-FGS permission gap on Android 14 — degrade cleanly, never crash
+            EngineHub.appendLog("FGS start denied — grant notifications + location, then retry")
             stopEverything()
             stopSelf()
             return START_NOT_STICKY
@@ -137,7 +137,7 @@ class BeaconForegroundService : Service() {
                     txDbm = intent.getIntExtra("txDbm",
                         android.bluetooth.le.AdvertisingSetParameters.TX_POWER_HIGH)
                 )
-                val ok = advertiser!!.start(adapter, cfg)
+                val ok = advertiser?.start(adapter, cfg) ?: false
                 EngineHub.txRunning.value = ok
                 EngineHub.appendLog(if (ok) "TX config $cfg" else "TX start rejected")
             }
@@ -148,7 +148,7 @@ class BeaconForegroundService : Service() {
                     pl0Db = intent.getDoubleExtra("pl0", 60.0),
                     pathLossN = intent.getDoubleExtra("n", 2.6)
                 )
-                val ok = scanner!!.start(adapter, cfg)
+                val ok = scanner?.start(adapter, cfg) ?: false
                 EngineHub.rxRunning.value = ok
                 EngineHub.appendLog(if (ok) "RX config $cfg" else "RX start rejected")
             }
@@ -158,7 +158,10 @@ class BeaconForegroundService : Service() {
         return START_STICKY
     }
 
-    private fun startAsForeground(): Boolean {
+    /** Promote to a typed foreground service. Returns false when the platform
+     *  refuses (Android 14 requires FOREGROUND_SERVICE_LOCATION to be granted
+     *  before a location-typed FGS may promote) — caller degrades cleanly. */
+    private fun startAsForeground(): Boolean = try {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(
@@ -179,41 +182,16 @@ class BeaconForegroundService : Service() {
             .setContentIntent(pi)
             .build()
         if (Build.VERSION.SDK_INT >= 29) {
-            val types = permittedFgsTypes()
-            if (types == 0) {
-                EngineHub.appendLog(
-                    "FGS BLOCKED: neither BLUETOOTH_CONNECT nor ACCESS_FINE_LOCATION " +
-                    "granted — grant permissions, then start TX/RX again")
-                return false
-            }
-            try {
-                startForeground(NOTIF_ID, notif, types)
-            } catch (e: Exception) {
-                // Android 14 hard-crashes on typed-FGS violations; this engine
-                // refuses to take the UI down with it
-                EngineHub.appendLog("FGS start FAILED: ${e.javaClass.simpleName}: ${e.message}")
-                stopSelf()
-                return false
-            }
+            val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            startForeground(NOTIF_ID, notif, types)
         } else {
             startForeground(NOTIF_ID, notif)
         }
-        return true
-    }
-
-    /** The subset of the manifest's connectedDevice|location types whose
-     *  runtime permission is actually granted right now. Android 14 enforces
-     *  this exact predicate inside startForeground() — pre-checking it turns
-     *  a guaranteed SecurityException into a logged, recoverable refusal. */
-    private fun permittedFgsTypes(): Int {
-        var t = 0
-        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.BLUETOOTH_CONNECT)
-            == android.content.pm.PackageManager.PERMISSION_GRANTED)
-            t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION)
-            == android.content.pm.PackageManager.PERMISSION_GRANTED)
-            t = t or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-        return t
+        true
+    } catch (e: Exception) {
+        EngineHub.appendLog("startForeground failed: ${e.javaClass.simpleName}: ${e.message}")
+        false
     }
 
     private fun updateNotification() {
