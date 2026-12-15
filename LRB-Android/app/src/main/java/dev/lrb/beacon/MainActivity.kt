@@ -92,6 +92,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
         // Edge-to-edge instrument surface: content runs under fully transparent
         // system bars; insets land as padding so nothing is ever clipped.
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -99,11 +100,10 @@ class MainActivity : AppCompatActivity() {
         window.navigationBarColor = Color.TRANSPARENT
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        val insetsCtrl = WindowInsetsControllerCompat(window, window.decorView)
-        insetsCtrl.isAppearanceLightStatusBars = !night
-        insetsCtrl.isAppearanceLightNavigationBars = !night
-
-        setContentView(R.layout.activity_main)
+        WindowInsetsControllerCompat(window, findViewById(android.R.id.content)).apply {
+            isAppearanceLightStatusBars = !night
+            isAppearanceLightNavigationBars = !night
+        }
         val scrollRoot = findViewById<View>(R.id.scrollRoot)
         ViewCompat.setOnApplyWindowInsetsListener(scrollRoot) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -199,27 +199,30 @@ class MainActivity : AppCompatActivity() {
         ActivityCompat.requestPermissions(this, neededPerms, 42)
         requestCapabilities()
         observe()
-        showCrashReportIfAny()
+        surfaceLastCrash()
     }
 
-    /** Surface the last persisted crash (if any) so a field failure becomes
-     *  actionable: the stack trace travels with the tester instead of
-     *  disappearing into a void the sandbox cannot observe. */
-    private fun showCrashReportIfAny() {
-        val txt = LrbApp.lastCrashText(this) ?: return
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Last crash report")
-            .setMessage(if (txt.length > 1800) txt.substring(0, 1800) + "\n… (truncated)" else txt)
-            .setPositiveButton("Share") { _, _ ->
-                try {
-                    val send = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, txt)
-                        .setType("text/plain")
-                    startActivity(Intent.createChooser(send, "Send crash report"))
-                } catch (_: Exception) {}
-                LrbApp.clearCrash(this)
-            }
-            .setNegativeButton("Dismiss") { _, _ -> LrbApp.clearCrash(this) }
-            .show()
+    /** A device-specific crash from a previous run (captured by LrbApp's
+     *  handler) is shown once on the next launch — field forensics without
+     *  adb; the user can copy the raw stack in two taps. */
+    private fun surfaceLastCrash() {
+        val trace = LrbApp.lastCrashText(this) ?: return
+        try {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Last run ended with an error")
+                .setMessage("The app captured this crash on THIS device. " +
+                    "Copy and send it to the research team:\n\n${trace.take(1600)}")
+                .setPositiveButton("Copy") { _, _ ->
+                    try {
+                        (getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                            as android.content.ClipboardManager).setPrimaryClip(
+                            android.content.ClipData.newPlainText("lrb_crash", trace))
+                    } catch (_: Exception) {}
+                    LrbApp.clearLastCrash(this)
+                }
+                .setNegativeButton("Dismiss") { _, _ -> LrbApp.clearLastCrash(this) }
+                .show()
+        } catch (_: Exception) {}
     }
 
     private fun applyPreset(p: FieldPreset) {
@@ -291,7 +294,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startTx(legacy: Boolean) {
-        if (!hasEssentialPerms()) { ActivityCompat.requestPermissions(this, neededPerms, 42); return }
+        if (!hasPerms()) { ActivityCompat.requestPermissions(this, neededPerms, 42); return }
         val i = Intent(this, BeaconForegroundService::class.java)
             .setAction(BeaconForegroundService.ACTION_START_TX)
             .putExtra("legacy", legacy)
@@ -308,7 +311,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startRx() {
-        if (!hasEssentialPerms()) { ActivityCompat.requestPermissions(this, neededPerms, 42); return }
+        if (!hasPerms()) { ActivityCompat.requestPermissions(this, neededPerms, 42); return }
         val scanMode = when (spinnerScanMode.selectedItemPosition) {
             0 -> android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_LATENCY
             1 -> android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_POWER
@@ -331,15 +334,6 @@ class MainActivity : AppCompatActivity() {
     private fun hasPerms(): Boolean = neededPerms.all {
         ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
     }
-
-    /** Permissions that MUST be granted before TX/RX can physically run.
-     *  POST_NOTIFICATIONS is requested but never blocks a start attempt — a
-     *  user denying notifications must degrade the notification, not the
-     *  instrument (and on Android 14 a denied typed-FGS permission must be
-     *  caught before startForegroundService, see BeaconForegroundService). */
-    private fun hasEssentialPerms(): Boolean = neededPerms.filter {
-        it != Manifest.permission.POST_NOTIFICATIONS
-    }.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
 
     private fun observe() {
         lifecycleScope.launch {
