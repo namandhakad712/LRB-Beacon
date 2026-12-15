@@ -14,6 +14,7 @@
 
     <!-- instrumentation -->
     <dimen name="lrb_meter_height">150dp</dimen>
+    <dimen name="lrb_link_height">124dp</dimen>
     <dimen name="lrb_chart_height">200dp</dimen>
     <dimen name="lrb_control_height">48dp</dimen>
 </resources>
