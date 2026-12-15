@@ -49,10 +49,13 @@ class LrbApp : Application() {
         /** Last persisted crash (raw stack) or null. */
         fun lastCrashText(context: Context): String? =
             java.io.File(context.getExternalFilesDir(null), CRASH_FILE)
-                .takeIf { it.exists() && it.length() > 0 }?.readText()
+                .takeIf { it.length() > 0 }?.readText()
 
-        fun clearCrash(context: Context) {
-            java.io.File(context.getExternalFilesDir(null), CRASH_FILE).delete()
+        /** Acknowledge (copy + dismiss) the surfaced crash. */
+        fun clearLastCrash(context: Context) {
+            try {
+                java.io.File(context.getExternalFilesDir(null), CRASH_FILE).delete()
+            } catch (_: Exception) {}
         }
     }
 }
