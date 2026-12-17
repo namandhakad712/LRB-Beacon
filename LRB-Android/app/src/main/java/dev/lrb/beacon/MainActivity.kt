@@ -5,16 +5,8 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.le.AdvertisingSetParameters
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.view.View
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -64,6 +56,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnMarker: Button
     private lateinit var btnExport: Button
     private lateinit var btnLegacy: Button
+    private lateinit var btnTplTxPhone: Button
+    private lateinit var btnTplTxWin: Button
+    private lateinit var btnTplRx: Button
 
     private var currentPreset: FieldPreset? = null
 
@@ -93,23 +88,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        // Edge-to-edge instrument surface: content runs under fully transparent
-        // system bars; insets land as padding so nothing is ever clipped.
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
-        val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        WindowInsetsControllerCompat(window, findViewById(android.R.id.content)).apply {
-            isAppearanceLightStatusBars = !night
-            isAppearanceLightNavigationBars = !night
-        }
-        val scrollRoot = findViewById<View>(R.id.scrollRoot)
-        ViewCompat.setOnApplyWindowInsetsListener(scrollRoot) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
         capText = findViewById(R.id.capText)
         statsText = findViewById(R.id.statsText)
         logText = findViewById(R.id.logText)
@@ -131,6 +109,33 @@ class MainActivity : AppCompatActivity() {
         btnMarker = findViewById(R.id.btnMarker)
         btnExport = findViewById(R.id.btnExport)
         btnLegacy = findViewById(R.id.btnStartTxLegacy)
+        btnTplTxPhone = findViewById(R.id.btnTplTxPhone)
+        btnTplTxWin = findViewById(R.id.btnTplTxWin)
+        btnTplRx = findViewById(R.id.btnTplRx)
+
+        // Instant role templates: configure the design AND print the exact
+        // steps for the other side — no docs required to get a link running.
+        btnTplTxPhone.setOnClickListener {
+            applyTemplate("urban",
+                "SENDER STEPS — phone to phone:  (1) this phone: TRANSMITTER card " +
+                "below → START TX · EXTENDED (coded S8).  (2) other phone: open LRB " +
+                "→ tap RECEIVE · THIS PHONE LISTENS → START RX · DUAL-PHY. " +
+                "Both phones log every packet; meter + chart show link health live.")
+        }
+        btnTplTxWin.setOnClickListener {
+            applyTemplate("laptop",
+                "SENDER STEPS — phone to Windows:  (1) this phone: TRANSMITTER card " +
+                "below → START TX · LEGACY 1M (guaranteed visible to Windows radios). " +
+                "(2) laptop: run LRB-GroundStation.pyz → START SCAN — live RSSI trace, " +
+                "packet log, SHA-256 manifest on stop.")
+        }
+        btnTplRx.setOnClickListener {
+            applyTemplate("open_sky",
+                "RECEIVER STEPS — this phone listens:  (1) RECEIVER card below → " +
+                "START RX · DUAL-PHY.  (2) beacon side: another phone via SEND, or " +
+                "the Windows publisher (python windows_advertiser.py). Meter + chart " +
+                "update live; SHARE ZIP exports the session with its manifest.")
+        }
 
         val dropdown = android.R.layout.simple_spinner_dropdown_item
         spinnerPreset.adapter = ArrayAdapter(this, dropdown,
@@ -199,30 +204,14 @@ class MainActivity : AppCompatActivity() {
         ActivityCompat.requestPermissions(this, neededPerms, 42)
         requestCapabilities()
         observe()
-        surfaceLastCrash()
     }
 
-    /** A device-specific crash from a previous run (captured by LrbApp's
-     *  handler) is shown once on the next launch — field forensics without
-     *  adb; the user can copy the raw stack in two taps. */
-    private fun surfaceLastCrash() {
-        val trace = LrbApp.lastCrashText(this) ?: return
-        try {
-            MaterialAlertDialogBuilder(this)
-                .setTitle("Last run ended with an error")
-                .setMessage("The app captured this crash on THIS device. " +
-                    "Copy and send it to the research team:\n\n${trace.take(1600)}")
-                .setPositiveButton("Copy") { _, _ ->
-                    try {
-                        (getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                            as android.content.ClipboardManager).setPrimaryClip(
-                            android.content.ClipData.newPlainText("lrb_crash", trace))
-                    } catch (_: Exception) {}
-                    LrbApp.clearLastCrash(this)
-                }
-                .setNegativeButton("Dismiss") { _, _ -> LrbApp.clearLastCrash(this) }
-                .show()
-        } catch (_: Exception) {}
+    /** Quick-start templates: apply a real preset, then print the concrete
+     *  steps for BOTH sides of the link into the scenario panel. */
+    private fun applyTemplate(presetId: String, steps: String) {
+        val p = Presets.byId(presetId) ?: return
+        applyPreset(p)
+        presetInfo.text = presetInfo.text.toString() + "\n\n" + steps
     }
 
     private fun applyPreset(p: FieldPreset) {

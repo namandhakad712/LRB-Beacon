@@ -11,8 +11,8 @@ android {
         applicationId = "dev.lrb.beacon"
         minSdk = 26          // Android 8.0 — first release with the AdvertisingSet / Extended Advertising + Coded PHY APIs (API 26)
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.1.2"
     }
 
     buildTypes {

@@ -6,7 +6,6 @@
      Widget.LRB.Card token style; type via TextAppearance.LRB.*. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/scrollRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
@@ -19,10 +18,7 @@
         android:padding="@dimen/lrb_space_lg">
 
         <!-- ================= IDENTITY ================= -->
-        <com.google.android.material.card.MaterialCardView
-            style="@style/Widget.LRB.Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+        <com.google.android.material.card.MaterialCardView style="@style/Widget.LRB.Card">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -50,11 +46,52 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- ================= QUICK START ================= -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.LRB.Card"
+            android:layout_marginTop="@dimen/lrb_space_lg">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="QUICK START — INSTANT ROLE CONFIGURE"
+                    android:textAppearance="@style/TextAppearance.LRB.SectionTitle" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/lrb_space_xs"
+                    android:text="One tap sets the experiment design AND prints the exact next steps for the other side."
+                    android:textAppearance="@style/TextAppearance.LRB.Label" />
+                <Button
+                    android:id="@+id/btnTplTxPhone"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/lrb_space_sm"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:text="SEND · PHONE → PHONE (rescue check)" />
+                <Button
+                    android:id="@+id/btnTplTxWin"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/lrb_space_xs"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:text="SEND · PHONE → WINDOWS GROUND STATION" />
+                <Button
+                    android:id="@+id/btnTplRx"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/lrb_space_xs"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:text="RECEIVE · THIS PHONE LISTENS" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- ================= FIELD PRESET ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -91,8 +128,6 @@
         <!-- ================= INSTRUMENTATION ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -102,11 +137,6 @@
                     android:id="@+id/meter"
                     android:layout_width="match_parent"
                     android:layout_height="@dimen/lrb_meter_height" />
-                <dev.lrb.beacon.ui.PacketLinkView
-                    android:id="@+id/packetLink"
-                    android:layout_width="match_parent"
-                    android:layout_height="@dimen/lrb_link_height"
-                    android:layout_marginTop="@dimen/lrb_space_sm" />
                 <dev.lrb.beacon.ui.ChartView
                     android:id="@+id/chart"
                     android:layout_width="match_parent"
@@ -128,8 +158,6 @@
         <!-- ================= TRANSMITTER ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -206,8 +234,6 @@
         <!-- ================= RECEIVER ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -263,8 +289,6 @@
         <!-- ================= SESSION ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
