@@ -30,6 +30,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections import deque
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -266,8 +267,8 @@ def run_gui():
 
     root = tk.Tk()
     root.title("LRB Ground Station — long-range beacon research instrument")
-    root.geometry("960x780")
-    root.minsize(760, 620)
+    root.geometry("1000x820")
+    root.minsize(700, 520)
     # Instrument dark theme — the same tokens as the Android app and paper
     # figures, so the ground station reads as the same instrument family.
     BG, ALT, FG, DIM, ACCENT = "#101214", "#1A1D21", "#E7EAEE", "#A8B1BC", "#EE7733"
@@ -288,8 +289,40 @@ def run_gui():
     q: "queue.Queue[dict]" = queue.Queue()
     session: list = [None]  # mutable holder
 
+    # ---- scrollable host: every control stays reachable on short screens --
+    # The whole instrument page lives in a vertical-scroll canvas. The wheel
+    # scrolls the page everywhere except native-scroll widgets (packet log,
+    # device table, entries), which keep their own behavior.
+    host = tk.Canvas(root, bg=BG, highlightthickness=0, yscrollincrement=40)
+    vsb = ttk.Scrollbar(root, orient="vertical", command=host.yview)
+    host.configure(yscrollcommand=vsb.set)
+    vsb.pack(side="right", fill="y")
+    host.pack(side="left", fill="both", expand=True)
+    page = ttk.Frame(host)
+    page_win = host.create_window(0, 0, anchor="nw", window=page)
+    page.bind("<Configure>",
+              lambda e: host.configure(scrollregion=host.bbox("all")))
+    host.bind("<Configure>",
+              lambda e: host.itemconfigure(page_win, width=e.width))
+
+    def _on_wheel(e):
+        # native scroll owners keep their own wheel behavior
+        if isinstance(e.widget, (tk.Text, tk.Entry, tk.Spinbox, tk.Listbox)) \
+                or isinstance(e.widget, ttk.Entry):
+            return
+        if getattr(e, "num", None) == 4:
+            host.yview_scroll(-1, "units")
+        elif getattr(e, "num", None) == 5:
+            host.yview_scroll(1, "units")
+        elif getattr(e, "delta", 0):
+            host.yview_scroll(-1 if e.delta > 0 else 1, "units")
+
+    root.bind_all("<MouseWheel>", _on_wheel, add=True)   # Windows/macOS
+    root.bind_all("<Button-4>", _on_wheel, add=True)     # X11 wheel up
+    root.bind_all("<Button-5>", _on_wheel, add=True)     # X11 wheel down
+
     # ---- top bar ----------------------------------------------------------
-    top = ttk.Frame(root, padding=8)
+    top = ttk.Frame(page, padding=(8, 8, 8, 0))
     top.pack(fill="x")
     dot = tk.Canvas(top, width=16, height=16, highlightthickness=0)
     status_lbl = ttk.Label(top, text="IDLE — configure below and press START",
@@ -306,7 +339,7 @@ def run_gui():
     draw_dot("#8A929D")
 
     # ---- meter ------------------------------------------------------------
-    meter = tk.Canvas(root, height=118, bg="#16181B", highlightthickness=0)
+    meter = tk.Canvas(page, height=118, bg="#16181B", highlightthickness=0)
     meter.pack(fill="x", padx=10, pady=(2, 4))
 
     def draw_meter(rssi, dev_label):
@@ -342,7 +375,7 @@ def run_gui():
     draw_meter(None, "strongest unique device shown · floors: nRF52840-class −96 (1M) / −103 (S8)")
 
     # ---- live link view (one dot = one real received packet) ---------------
-    link = tk.Canvas(root, height=84, bg="#101214", highlightthickness=0)
+    link = tk.Canvas(page, height=84, bg="#101214", highlightthickness=0)
     link.pack(fill="x", padx=10, pady=(0, 2))
     PHY_DOT = {0: "#0077BB", 1: "#3C9EEA", 2: "#EE7733", 3: "#EE7733"}
 
@@ -393,20 +426,66 @@ def run_gui():
 
     animate_link()
 
+    # ---- live RSSI trace (science: signal over time, not just now) --------
+    trace = tk.Canvas(page, height=150, bg="#101214", highlightthickness=0)
+    trace.pack(fill="x", padx=10, pady=(2, 2))
+    rssi_hist = deque(maxlen=600)  # (mono, rssi, phy, dup) — real packets only
+    trace_last = [0.0]
+
+    def draw_trace():
+        trace.delete("all")
+        w = trace.winfo_width() or 900
+        h = 150
+        left, right, top_y, bot_y = 46, w - 14, 18, h - 24
+        now = time.monotonic()
+        span, lo, hi = 120.0, -110, -50
+        trace.create_text(12, 4, anchor="w", fill="#A8B1BC", font=MONO_S,
+                          text="LIVE RSSI TRACE — last 120 s · one point = one "
+                               "real packet · gray = duplicate")
+
+        def xt(t):
+            return left + (right - left) * max(0.0, (t - (now - span)) / span)
+
+        def yd(dbm):
+            return bot_y - (bot_y - top_y) * max(0.0, min(1.0, (dbm - lo) / (hi - lo)))
+
+        for dbm in range(-110, -40, 10):
+            y = yd(dbm)
+            trace.create_line(left, y, right, y, fill="#2A2E33")
+            trace.create_text(left - 4, y, anchor="e", fill="#79828D",
+                              font=MONO_S, text=str(dbm))
+        for dbm, tag in ((SILICON_FLOOR_1M, "1M floor −96"),
+                         (SILICON_FLOOR_S8, "S8 floor −103")):
+            y = yd(dbm)
+            trace.create_line(left, y, right, y, fill="#8A929D", dash=(4, 3))
+            trace.create_text(right - 2, y - 5, anchor="e", fill="#8A929D",
+                              font=MONO_S, text=tag)
+        for t, dbm, phy, dup in rssi_hist:
+            if t < now - span:
+                continue
+            x, y = xt(t), yd(dbm)
+            col = "#79828D" if dup else PHY_DOT.get(phy, "#8A929D")
+            trace.create_oval(x - 2, y - 2, x + 2, y + 2, fill=col, outline="")
+        if rssi_hist:
+            trace.create_text(right, top_y - 2, anchor="e", fill="#E7EAEE",
+                              font=MONO_S, text=f"last {rssi_hist[-1][1]} dBm")
+
+    trace.bind("<Configure>", lambda e: draw_trace())
+
     last_pkt = [0.0]  # monotonic time of the last received packet (watchdog)
 
     # ---- devices + log ----------------------------------------------------
-    body = ttk.Frame(root)
-    body.pack(fill="both", expand=True, padx=10, pady=4)
+    body = ttk.Frame(page)
+    body.pack(fill="x", padx=10, pady=4)
     dev_frame = ttk.LabelFrame(body, text=" DEVICES (by RSSI) ", padding=4)
     dev_frame.pack(side="left", fill="y")
-    dev_text = tk.Text(dev_frame, width=44, height=18, font=MONO_S,
+    dev_text = tk.Text(dev_frame, width=44, height=20, font=MONO_S,
                        bg="#16181B", fg="#E7EAEE", insertbackground="#E7EAEE")
     dev_text.pack(fill="both", expand=True)
 
     log_frame = ttk.LabelFrame(body, text=" PACKET LOG (green=unique, gray=duplicate) ", padding=4)
     log_frame.pack(side="left", fill="both", expand=True, padx=(6, 0))
-    log_text = tk.Text(log_frame, font=MONO_S, bg="#16181B", fg="#E7EAEE",
+    log_text = tk.Text(log_frame, height=20, font=MONO_S, bg="#16181B", fg="#E7EAEE",
                        insertbackground="#E7EAEE")
     log_text.pack(fill="both", expand=True)
     log_text.tag_configure("uniq", foreground="#66BB6A")
@@ -414,7 +493,7 @@ def run_gui():
     log_text.tag_configure("err", foreground="#EF5350")
 
     # ---- settings ---------------------------------------------------------
-    settings = ttk.LabelFrame(root, text=" EXPERIMENT DESIGN ", padding=6)
+    settings = ttk.LabelFrame(page, text=" EXPERIMENT DESIGN ", padding=6)
     settings.pack(fill="x", padx=10, pady=4)
     fields = [
         ("duration s", "600"), ("outdir", ""), ("station lat", ""),
@@ -434,7 +513,7 @@ def run_gui():
         settings.columnconfigure(c, weight=1)
 
     # ---- buttons ----------------------------------------------------------
-    btns = ttk.Frame(root, padding=8)
+    btns = ttk.Frame(page, padding=8)
     btns.pack(fill="x")
     summary = ttk.Label(btns, text="", font=MONO_S)
 
@@ -493,13 +572,19 @@ def run_gui():
 
     # ---- UI pump ----------------------------------------------------------
     def poll():
+        # live RSSI trace redraw (throttled) — signal over time, not just now
+        if time.monotonic() - trace_last[0] > 0.3:
+            trace_last[0] = time.monotonic()
+            draw_trace()
         # live silence-age readout: between packets the counter line must keep
         # moving and show the silence age *before* it reaches the 90 s watchdog
         # threshold, so a dying link is seen as it happens, not after
         if session[0] is not None and last_pkt[0] and \
                 session[0].thread.is_alive():
             age = time.monotonic() - last_pkt[0]
-            base = f"pkts {session[0].n_rows} · uniq {session[0].n_unique} · "
+            rate = sum(1 for hp in rssi_hist if hp[0] > time.monotonic() - 60.0)
+            base = (f"pkts {session[0].n_rows} · uniq {session[0].n_unique} · "
+                    f"{rate} pkt/min · ")
             if age > 90:
                 counters.config(text=base + f"SILENCE {age:.0f}s — "
                                              "watchdog armed",
@@ -552,6 +637,8 @@ def run_gui():
                                     f"{(time.monotonic()-session[0].t_start):.1f}s",
                                     foreground="#E7EAEE")
                     spawn_packet_dot(ev["phy"], ev["dup"])
+                    rssi_hist.append((time.monotonic(), ev["rssi"],
+                                      ev["phy"], ev["dup"]))
                     last_pkt[0] = time.monotonic()
                 elif ev["type"] == "error":
                     log_text.insert("end", f"ERROR: {ev['msg']}\n", "err")
