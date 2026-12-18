@@ -58,6 +58,31 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- ================= FIELD GUIDE (noob path) ================= -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/lrb_space_md">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="FIELD GUIDE — 3 STEPS"
+                    android:textAppearance="@style/TextAppearance.LRB.SectionTitle" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/lrb_space_xs"
+                    android:lineSpacingExtra="3dp"
+                    android:text="1. Grant the permissions the app asks for (Nearby devices + Precise location).\n2. Tap one QUICK START role below — it sets everything up for you.\n3. Press START. The RUNTIME SELF-CHECK card shows anything still missing — fix what it lists and press again."
+                    android:textAppearance="@style/TextAppearance.LRB.Subtitle" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- ================= QUICK START ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
@@ -231,6 +256,26 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/lrb_space_xs"
+                    android:text="This phone becomes the beacon. Everything below is preset by QUICK START — only touch ADVANCED if you know why."
+                    android:textAppearance="@style/TextAppearance.LRB.Label" />
+                <Button
+                    android:id="@+id/btnTxAdvanced"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/lrb_space_xs"
+                    android:minHeight="40dp"
+                    android:text="ADVANCED ▼" />
+                <LinearLayout
+                    android:id="@+id/txAdvancedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/lrb_space_sm"
                     android:text="PHY (requested · receivers log actual)"
                     android:textAppearance="@style/TextAppearance.LRB.Label" />
                 <Spinner
@@ -265,6 +310,7 @@
                     android:hint="SOS message (≤40 chars, extended frames)"
                     android:inputType="text"
                     android:maxLength="40" />
+                </LinearLayout>
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -275,17 +321,20 @@
                         android:layout_width="0dp"
                         android:layout_weight="1"
                         android:layout_height="wrap_content"
+                        android:minHeight="52dp"
                         android:backgroundTint="@color/lrb_primary"
                         android:textColor="@color/lrb_on_primary"
-                        android:text="START TX · EXTENDED" />
+                        android:textStyle="bold"
+                        android:text="START TX" />
                     <Button
                         android:id="@+id/btnStartTxLegacy"
                         android:layout_width="0dp"
                         android:layout_weight="1"
                         android:layout_height="wrap_content"
+                        android:minHeight="52dp"
                         android:layout_marginStart="@dimen/lrb_space_sm"
                         style="?attr/materialButtonOutlinedStyle"
-                        android:text="START TX · LEGACY 1M" />
+                        android:text="LEGACY (older radios)" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -309,6 +358,26 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/lrb_space_xs"
+                    android:text="This phone listens for the beacon. Press START — packets and distance appear in the instrument above."
+                    android:textAppearance="@style/TextAppearance.LRB.Label" />
+                <Button
+                    android:id="@+id/btnRxAdvanced"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/lrb_space_xs"
+                    android:minHeight="40dp"
+                    android:text="ADVANCED ▼" />
+                <LinearLayout
+                    android:id="@+id/rxAdvancedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/lrb_space_sm"
                     android:text="Scan posture (mode + PHY filter)"
                     android:textAppearance="@style/TextAppearance.LRB.Label" />
                 <Spinner
@@ -336,14 +405,17 @@
                         android:hint="path-loss n (2.6)"
                         android:inputType="numberDecimal" />
                 </LinearLayout>
+                </LinearLayout>
                 <Button
                     android:id="@+id/btnStartRx"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:minHeight="52dp"
                     android:layout_marginTop="@dimen/lrb_space_sm"
                     android:backgroundTint="@color/lrb_phy_coded"
                     android:textColor="@color/lrb_on_primary"
-                    android:text="START RX · DUAL-PHY" />
+                    android:textStyle="bold"
+                    android:text="START RX · LISTEN" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

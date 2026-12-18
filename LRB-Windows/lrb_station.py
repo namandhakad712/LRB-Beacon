@@ -142,6 +142,15 @@ class ScanSession:
         for i in range(attempts):
             try:
                 self._run_inner()
+                if not self.stop_flag.is_set() and self.n_rows == 0:
+                    # honest zero-packet verdict: the scanner RAN and heard
+                    # nothing — very different from a crashed worker, and the
+                    # field run of 2026-12-18 proved users cannot tell them
+                    # apart from a silent GUI.
+                    self.events.put({"type": "error",
+                                     "msg": "scan finished: NO LRB packets heard "
+                                            "(scanner healthy) — sender off / out of "
+                                            "range / wrong PHY for this radio?"})
                 break
             except Exception as e:
                 if self.stop_flag.is_set() or i == attempts - 1:
@@ -236,6 +245,7 @@ class ScanSession:
     def _finalize(self):
         manifest = {
             "protocol": "LRB", "platform": "windows/bleak-gui",
+            "app_version": "1.2.0",
             "started_unix_ms": int((time.time() - (time.monotonic() - self.t_start)) * 1000),
             "duration_s": self.duration_s,
             "elapsed_s": round(time.monotonic() - self.t_start),
@@ -493,22 +503,70 @@ def run_gui():
     log_text.tag_configure("err", foreground="#EF5350")
 
     # ---- settings ---------------------------------------------------------
-    settings = ttk.LabelFrame(page, text=" EXPERIMENT DESIGN ", padding=6)
+    # v1.2.0 de-clutter: beginners see only what they must touch (scan time).
+    # Everything else (station GPS, RSSI floor, path-loss model, outdir) hides
+    # behind SHOW ADVANCED — the same fields, one click away, zero clutter.
+    settings = ttk.LabelFrame(page, text=" HOW TO USE THIS STATION ", padding=6)
     settings.pack(fill="x", padx=10, pady=4)
+    ttk.Label(settings, font=UI, foreground=DIM, justify="left", anchor="w", text=(
+        "1) On the phone: open LRB Beacon → tap RECEIVE or a QUICK START role.\n"
+        "2) Here: set Scan time, press START SCAN — packets appear below instantly.\n"
+        "3) No packets after ~90 s? The log will tell you exactly why (nothing\n"
+        "   to hide): sender off, out of range, or a PHY this radio cannot hear."
+    )).grid(row=0, column=0, columnspan=3, sticky="w", padx=4, pady=(0, 6))
+
     fields = [
         ("duration s", "600"), ("outdir", ""), ("station lat", ""),
         ("station lon", ""), ("station alt m", ""), ("min RSSI", "-127"),
         ("PL0 dB @1m", "60"), ("path-loss n", "2.6"), ("note", ""),
     ]
-    entries = {}
-    for i, (label, default) in enumerate(fields):
-        r, c = divmod(i, 3)
-        ttk.Label(settings, text=label, font=UI).grid(row=r * 2, column=c,
-                                                     sticky="w", padx=6)
-        e = ttk.Entry(settings, width=18, font=MONO_S)
+    adv_row = [1]  # row where advanced fields begin (mutable)
+
+    ttk.Label(settings, text="Scan time (seconds)", font=UI).grid(
+        row=1, column=0, sticky="w", padx=6)
+    dur_entry = ttk.Entry(settings, width=18, font=MONO_S)
+    dur_entry.insert(0, "600")
+    dur_entry.grid(row=2, column=0, sticky="ew", padx=6, pady=(0, 4))
+    note_entry = ttk.Entry(settings, width=40, font=MONO_S)
+    ttk.Label(settings, text="Note (optional, saved into manifest)", font=UI).grid(
+        row=1, column=1, columnspan=2, sticky="w", padx=6)
+    note_entry.grid(row=2, column=1, columnspan=2, sticky="ew", padx=6, pady=(0, 4))
+
+    adv_frame = ttk.Frame(settings)
+
+    def toggle_advanced(open_=None):
+        if open_ is None:
+            open_ = not adv_frame.winfo_ismapped()
+        if open_:
+            adv_frame.grid()
+        else:
+            adv_frame.grid_remove()
+        adv_btn.config(text="HIDE ADVANCED ▲" if adv_frame.winfo_ismapped()
+                       else "SHOW ADVANCED ▼")
+
+    adv_btn = ttk.Button(settings, text="SHOW ADVANCED ▼",
+                         command=lambda: toggle_advanced())
+    adv_btn.grid(row=3, column=0, sticky="w", padx=6, pady=(2, 4))
+
+    adv_frame.grid(row=4, column=0, columnspan=3, sticky="ew", padx=4)
+    adv_frame.grid_remove()  # collapsed by default — de-cluttered first run
+
+    entries = {"duration s": dur_entry, "note": note_entry}
+    adv_fields = [
+        ("outdir", ""), ("station lat", ""), ("station lon", ""),
+        ("station alt m", ""), ("min RSSI", "-127"),
+        ("PL0 dB @1m", "60"), ("path-loss n", "2.6"),
+    ]
+    for i, (label, default) in enumerate(adv_fields):
+        r, c = divmod(i, 4)
+        ttk.Label(adv_frame, text=label, font=UI).grid(row=r * 2, column=c,
+                                                       sticky="w", padx=6)
+        e = ttk.Entry(adv_frame, width=14, font=MONO_S)
         e.insert(0, default)
         e.grid(row=r * 2 + 1, column=c, sticky="ew", padx=6, pady=(0, 4))
         entries[label] = e
+    for c in range(4):
+        adv_frame.columnconfigure(c, weight=1)
     for c in range(3):
         settings.columnconfigure(c, weight=1)
 
@@ -560,14 +618,26 @@ def run_gui():
         status_lbl.config(text=f"LISTENING → {outdir}")
         draw_dot("#2E7D32")
         summary.config(text="")
+        # v1.2.0: START also brings the EXPERIMENT DESIGN panel into view —
+        # on short screens the settings sit below the fold, and users kept
+        # starting sessions without ever seeing them.
+        root.after(120, lambda: host.yview_moveto(1.0))
 
     def on_stop():
         if session[0] is not None:
             session[0].stop()
             status_lbl.config(text="STOPPING…")
 
-    ttk.Button(btns, text="START SCAN", command=on_start).pack(side="left")
-    ttk.Button(btns, text="STOP", command=on_stop).pack(side="left", padx=6)
+    # Big, unmistakable primary actions — the field feedback was "too complex
+    # to use"; a beginner must find START in under a second.
+    style.configure("LRB.TButton", font=("Segoe UI", 12, "bold"),
+                    padding=(18, 8))
+    start_btn = ttk.Button(btns, text="▶  START SCAN", style="LRB.TButton",
+                            command=on_start)
+    start_btn.pack(side="left")
+    stop_btn = ttk.Button(btns, text="■  STOP", style="LRB.TButton",
+                          command=on_stop)
+    stop_btn.pack(side="left", padx=8)
     summary.pack(side="left", padx=12)
 
     # ---- UI pump ----------------------------------------------------------

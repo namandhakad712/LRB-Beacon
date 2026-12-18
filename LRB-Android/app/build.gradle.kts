@@ -11,8 +11,8 @@ android {
         applicationId = "dev.lrb.beacon"
         minSdk = 26          // Android 8.0 — first release with the AdvertisingSet / Extended Advertising + Coded PHY APIs (API 26)
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.1.3"
+        versionCode = 6
+        versionName = "1.2.0"
     }
 
     buildTypes {
@@ -27,6 +27,9 @@ android {
 
     buildFeatures {
         viewBinding = true
+        // BuildConfig.VERSION_NAME feeds the session manifest's app_version —
+        // must be generated (field logs 2026-12-18 exposed the hard-coded lie)
+        buildConfig = true
     }
 
     testOptions {

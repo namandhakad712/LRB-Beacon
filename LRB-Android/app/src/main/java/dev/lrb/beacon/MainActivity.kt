@@ -109,6 +109,21 @@ class MainActivity : AppCompatActivity() {
         btnMarker = findViewById(R.id.btnMarker)
         btnExport = findViewById(R.id.btnExport)
         btnLegacy = findViewById(R.id.btnStartTxLegacy)
+        // v1.2.0 de-clutter: expert controls live behind ADVANCED toggles —
+        // one tap reveals, the same controls, nothing hidden from the
+        // power user, nothing forced on the beginner.
+        findViewById<Button>(R.id.btnTxAdvanced).setOnClickListener {
+            val box = findViewById<android.view.View>(R.id.txAdvancedBox)
+            val show = box.visibility != android.view.View.VISIBLE
+            box.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
+            (it as Button).text = if (show) "ADVANCED ▲" else "ADVANCED ▼"
+        }
+        findViewById<Button>(R.id.btnRxAdvanced).setOnClickListener {
+            val box = findViewById<android.view.View>(R.id.rxAdvancedBox)
+            val show = box.visibility != android.view.View.VISIBLE
+            box.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
+            (it as Button).text = if (show) "ADVANCED ▲" else "ADVANCED ▼"
+        }
         btnTplTxPhone = findViewById(R.id.btnTplTxPhone)
         btnTplTxWin = findViewById(R.id.btnTplTxWin)
         btnTplRx = findViewById(R.id.btnTplRx)
@@ -190,14 +205,17 @@ class MainActivity : AppCompatActivity() {
             val store = BeaconForegroundService.store
             val ok = if (store != null) {
                 try {
-                    // manifest.json (SHA-256 of every file) must exist inside the zip
-                    val idx = spinnerInterval.selectedItemPosition
-                        .coerceIn(0, dev.lrb.beacon.core.LrbPayload.INTERVAL_TABLE_MS.size - 1)
-                    store.finalizeAndZip(org.json.JSONObject().put("config_tx",
-                        "phy_idx=${spinnerPhy.selectedItemPosition} " +
-                        "tx_dbm=${txPowerChoicesDbm[spinnerTxPower.selectedItemPosition
-                            .coerceIn(0, txPowerChoicesDbm.size - 1)]} " +
-                        "interval_ms=${dev.lrb.beacon.core.LrbPayload.INTERVAL_TABLE_MS[idx]}"))
+                    // manifest.json (SHA-256 of every file) must exist inside the zip.
+                    // config_tx: the ACTUAL engine config captured at START —
+                    // spinner positions at export time were a second-hand story
+                    // that diverged from what the radio really ran.
+                    val actual = EngineHub.txActualConfig.value
+                    val extras = if (actual != null) {
+                        org.json.JSONObject().put("config_tx", actual)
+                    } else {
+                        org.json.JSONObject()
+                    }
+                    store.finalizeAndZip(extras)
                     store.shareZip(this)
                 } catch (_: Exception) { false }
             } else false

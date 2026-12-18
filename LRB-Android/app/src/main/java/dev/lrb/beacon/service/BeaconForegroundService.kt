@@ -189,6 +189,16 @@ class BeaconForegroundService : Service() {
                 // fresh watchdog baseline for the new advertising session
                 lastTxCountSeen = -1L
                 lastTxAdvanceMs = android.os.SystemClock.elapsedRealtime()
+                // ACTUAL runtime config — persisted for the manifest so the
+                // archive can never again claim parameters that never ran
+                // (field log 2026-12-18: "interval_ms=200" while the radio
+                // actually ran the 1000 ms legacy fallback).
+                EngineHub.txActualConfig.value = org.json.JSONObject()
+                    .put("legacy", cfg.legacyMode)
+                    .put("phy_idx", cfg.phy)
+                    .put("tx_dbm", cfg.txDbm)
+                    .put("interval_ms", cfg.intervalMs)
+                    .put("mode", cfg.mode)
                 val ok = advertiser?.start(adapter, cfg) ?: false
                 EngineHub.txRunning.value = ok
                 EngineHub.appendLog(if (ok) "TX config $cfg" else "TX start rejected")

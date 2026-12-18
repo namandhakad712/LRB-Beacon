@@ -166,20 +166,50 @@ def main():
     print(f"LRB logger: scanning {args.duration}s -> {csv_path}")
     print("NOTE: on Windows 10/<=23H2 the OS gives no Coded-PHY scan API; a Coded-PHY")
     print("      transmitter will still be audible only if the radio+driver receive it.")
+    scan_error = None
     try:
         import asyncio
         async def run():
             async with BleakScanner(detection_callback=on_detect,
                                     scanning_mode="active") as scanner:
-                await asyncio.sleep(args.duration)
+                deadline = time.monotonic() + args.duration
+                last_beat = time.monotonic()
+                while time.monotonic() < deadline:
+                    await asyncio.sleep(0.5)
+                    if time.monotonic() - last_beat >= 15:
+                        last_beat = time.monotonic()
+                        print(f"[{(time.monotonic()-t_start):6.0f}s] still listening… "
+                              f"{n_rows} packets so far (heartbeat)")
         asyncio.run(run())
     except KeyboardInterrupt:
         print("interrupted")
+    except Exception as e:
+        # THE v1.2.0 FIX: an OS-level BLE fault (adapter reset, WinRT access
+        # denied, dongle unplugged) used to kill this process AFTER the CSV
+        # header was written and BEFORE the manifest — leaving exactly the
+        # header-only archive the field run of 2026-12-18 produced, with the
+        # user never seeing why. Now: capture, report, still write the manifest.
+        scan_error = f"{type(e).__name__}: {e}"
+        print(f"SCAN ERROR: {scan_error}", file=sys.stderr)
+        print("  -> the Bluetooth stack refused the scan. On Windows check:",
+              file=sys.stderr)
+        print("     1) Bluetooth is ON  2) no other app holds the scanner",
+              file=sys.stderr)
+        print("     3) retry once — WinRT watcher faults are often transient",
+              file=sys.stderr)
+
+    if scan_error is None and n_rows == 0:
+        print(f"[{(time.monotonic()-t_start):6.0f}s] NO LRB PACKETS RECEIVED — honest verdict:")
+        print("     scanner ran the full duration and heard nothing. Either the")
+        print("     sender is off / crashed, out of range, or on a PHY this radio")
+        print("     cannot hear (Coded PHY needs Win 11 24H2 + capable driver).")
 
     manifest = {
         "protocol": "LRB", "platform": "windows/bleak",
+        "app_version": "1.2.0",
         "started_unix_ms": int(t_start * 1000) if False else int((time.time() - (time.monotonic() - t_start)) * 1000),
         "duration_s": args.duration, "rows": n_rows, "unique_pkts": len(seen),
+        "scan_error": scan_error,
         "station": {"lat": args.station_lat, "lon": args.station_lon, "alt_m": args.station_alt},
         "model": {"pl0_db": PL0_DB, "path_loss_n": PL_MODEL_N},
         "note": args.note, "radio_identity": radio_identity(),
@@ -187,7 +217,9 @@ def main():
     }
     with open(os.path.join(outdir, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
-    print(f"done: {n_rows} rows, {len(seen)} unique packets -> {outdir}")
+    verdict = f"SCAN ERROR ({scan_error})" if scan_error else \
+        (f"NO PACKETS (scanner healthy)" if n_rows == 0 else f"{n_rows} rows")
+    print(f"done: {verdict}, {len(seen)} unique packets -> {outdir}")
 
 
 if __name__ == "__main__":

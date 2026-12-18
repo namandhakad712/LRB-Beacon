@@ -77,6 +77,10 @@ object EngineHub {
     val lastRssi = MutableStateFlow<Int?>(null)
     val lastDistanceM = MutableStateFlow<Double?>(null)
     val lastSeq = MutableStateFlow<Int?>(null)
+    val lastPayloadBytes = MutableStateFlow<Int?>(null)
+    /** ACTUAL TxConfig the engine is running (set at START, not reconstructed
+     *  from spinners at export time) — the manifest's config_tx of truth. */
+    val txActualConfig = MutableStateFlow<org.json.JSONObject?>(null)
     val lastMessage = MutableStateFlow<String?>(null)
     val lastPhyActual = MutableStateFlow<String?>(null)
     val sessionPath = MutableStateFlow<String?>(null)

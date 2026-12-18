@@ -61,14 +61,32 @@ class AdvertiserEngine(
     private val callback = object : AdvertisingSetCallback() {
         override fun onAdvertisingSetStarted(set: AdvertisingSet?, txPower: Int, status: Int) {
             reportedTxDbm = if (set != null && status == ADVERTISE_SUCCESS) txPower else null
+            // THE v1.2.0 FIX: capture the live AdvertisingSet handle. v1.1.x
+            // never assigned it, so every emit() after the first re-called
+            // startAdvertisingSet() → ADVERTISE_FAILED_ALREADY_STARTED →
+            // stop() killed the tick loop. Field evidence (2026-12-18,
+            // Tecno KE5k + Redmi 11 Prime): seq frozen at 0 in all received
+            // frames, controller rebroadcast the stale first frame, receiver
+            // duplicate-filtered it — one real packet per session.
+            if (set != null && status == ADVERTISE_SUCCESS) advertisingSet = set
             EngineHub.appendLog(
                 "adv set started: status=$status txPower=${txPower}dBm " + statusName(status)
             )
-            if (status != ADVERTISE_SUCCESS) stop("callback status=$status")
+            if (status != ADVERTISE_SUCCESS) {
+                EngineHub.txStalled.value = true
+                EngineHub.appendLog(
+                    "TX ENGINE FAILED TO START (${statusName(status)}) — see the capability card above; " +
+                    "try LEGACY mode if this controller refuses Extended Advertising"
+                )
+            }
         }
 
         override fun onAdvertisingDataSet(set: AdvertisingSet?, status: Int) {
-            if (status != ADVERTISE_SUCCESS) EngineHub.appendLog("adv data set FAILED status=$status")
+            if (status == ADVERTISE_SUCCESS) {
+                EngineHub.appendLog("adv data live: seq=${EngineHub.lastSeq.value} bytes=${EngineHub.lastPayloadBytes}")
+            } else {
+                EngineHub.appendLog("adv data set FAILED status=$status (${statusName(status)})")
+            }
         }
 
         override fun onAdvertisingSetStopped(set: AdvertisingSet?) {
@@ -113,8 +131,23 @@ class AdvertiserEngine(
         cfg = config
         seq.set(0)
         running.set(true)
+        // Honest config line: what was ASKED, including the units the radio
+        // will actually accept (field logs 2026-12-18 showed interval 200 ms
+        // requested but only the 1000 ms legacy fallback ever ran — with no
+        // hint anywhere that the request had been ignored).
+        EngineHub.appendLog(
+            "TX started: mode=${if (config.legacyMode) "legacy-31B" else "extended-${payloadLabel(config.phy)}"} " +
+            "requested=${config.txDbm}dBm interval=${config.intervalMs}ms " +
+            "maxAdvLen=$maxAdvLen")
         scheduleTick()
         return true
+    }
+
+    private fun payloadLabel(phy: Int): String = when (phy) {
+        LrbPayload.PHY_LE_1M -> "1M"
+        LrbPayload.PHY_CODED_S2 -> "coded-S2"
+        LrbPayload.PHY_CODED_S8 -> "coded-S8"
+        else -> "phy$phy"
     }
 
     private fun scheduleTick() {
@@ -177,6 +210,8 @@ class AdvertiserEngine(
                     .build()
                 advertiser?.startAdvertisingSet(params, data, null, null, null, 0, 0, callback, mainHandler)
             } else {
+                // setAdvertisingData() re-uses the LIVE radio resource: no
+                // ALREADY_STARTED race, no restart penalty, payload rotates.
                 set.setAdvertisingData(data)
             }
         } catch (e: Exception) {
@@ -189,6 +224,7 @@ class AdvertiserEngine(
         val duty = LinkMath.dutyCycle(air, c.intervalMs.toDouble())
         EngineHub.txCount.value = EngineHub.txCount.value + 1
         EngineHub.lastSeq.value = s
+        EngineHub.lastPayloadBytes.value = payload.size
         // CSV append off the main handler — at the 100 ms walk-test cadence this
         // is 10 flushes/s and must never jank the UI thread (order is recovered
         // from seq, so out-of-order appends are harmless).

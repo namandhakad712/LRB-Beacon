@@ -3,6 +3,7 @@ package dev.lrb.beacon.storage
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import dev.lrb.beacon.BuildConfig
 import dev.lrb.beacon.EngineHub
 import dev.lrb.beacon.core.DeviceIdentity
 import org.json.JSONObject
@@ -105,7 +106,9 @@ class SessionStore(private val context: Context) {
     private fun buildManifest(extras: JSONObject): JSONObject {
         val o = JSONObject()
         o.put("protocol", "LRB")
-        o.put("app_version", "1.0.0")
+        // Real build identity — the field logs of 2026-12-18 showed
+        // "1.0.0" on a 1.1.x build because this string was hard-coded.
+        o.put("app_version", BuildConfig.VERSION_NAME)
         o.put("protocol_version", 1)
         o.put("started_unix_ms", startedUnixMs)
         o.put("ended_unix_ms", System.currentTimeMillis())
