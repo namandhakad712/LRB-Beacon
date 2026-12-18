@@ -31,10 +31,16 @@ class LaunchSmokeTest {
                 val stats = activity.findViewById<TextView>(R.id.statsText)
                 val log = activity.findViewById<TextView>(R.id.logText)
                 val preset = activity.findViewById<TextView>(R.id.presetInfo)
+                val selfCheck = activity.findViewById<TextView>(R.id.permCheckText)
                 assertTrue(cap.text.isNotEmpty())
                 assertTrue(stats.text.isNotEmpty())
                 assertTrue(log.text.isNotEmpty())
                 assertTrue(preset.text.isNotEmpty())
+                // v1.1.3: the runtime self-check must render on every API level
+                assertNotNull(selfCheck)
+                assertTrue(selfCheck.text.contains("RUNTIME SELF-CHECK"))
+                assertNotNull(activity.findViewById<TextView>(R.id.pillTx))
+                assertNotNull(activity.findViewById<TextView>(R.id.pillRx))
             }
         }
     }
