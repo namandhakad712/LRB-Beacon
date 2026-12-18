@@ -48,6 +48,10 @@
 
     <!-- Elevated section card: one token surface for the whole instrument -->
     <style name="Widget.LRB.Card" parent="Widget.Material3.CardView.Elevated">
+        <!-- explicit layout dims: style-supplied layout_width is not honored
+             by every inflater path (Robolectric regression guard v1.1.3) -->
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
         <item name="cardBackgroundColor">@color/lrb_surface</item>
         <item name="cardCornerRadius">@dimen/lrb_radius_card</item>
         <item name="cardElevation">1dp</item>

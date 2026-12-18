@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status pill backdrop — the runtime color is applied via backgroundTintList
+     (lrb_ok green / lrb_good blue / lrb_danger red / faint gray), so one
+     shape serves every state. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#5B6470" />
+    <corners android:radius="14dp" />
+</shape>

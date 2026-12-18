@@ -18,7 +18,10 @@
         android:padding="@dimen/lrb_space_lg">
 
         <!-- ================= IDENTITY ================= -->
-        <com.google.android.material.card.MaterialCardView style="@style/Widget.LRB.Card">
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -43,12 +46,23 @@
                     android:padding="@dimen/lrb_space_sm"
                     android:textAppearance="@style/TextAppearance.LRB.MonoSmall"
                     android:text="capabilities…" />
+                <TextView
+                    android:id="@+id/permCheckText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/lrb_space_xs"
+                    android:background="@color/lrb_surface_alt"
+                    android:padding="@dimen/lrb_space_sm"
+                    android:textAppearance="@style/TextAppearance.LRB.MonoSmall"
+                    android:text="runtime self-check…" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <!-- ================= QUICK START ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -92,6 +106,8 @@
         <!-- ================= FIELD PRESET ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -128,11 +144,43 @@
         <!-- ================= INSTRUMENTATION ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+                    <TextView
+                        android:id="@+id/pillTx"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/pill_bg"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp"
+                        android:textColor="@android:color/white"
+                        android:textAppearance="@style/TextAppearance.LRB.MonoSmall"
+                        android:text="TX IDLE" />
+                    <TextView
+                        android:id="@+id/pillRx"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/pill_bg"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp"
+                        android:textColor="@android:color/white"
+                        android:textAppearance="@style/TextAppearance.LRB.MonoSmall"
+                        android:text="RX IDLE" />
+                </LinearLayout>
                 <dev.lrb.beacon.ui.MeterView
                     android:id="@+id/meter"
                     android:layout_width="match_parent"
@@ -141,6 +189,15 @@
                     android:id="@+id/chart"
                     android:layout_width="match_parent"
                     android:layout_height="@dimen/lrb_chart_height"
+                    android:layout_marginTop="@dimen/lrb_space_sm"
+                    android:background="@color/lrb_chart_bg" />
+                <!-- live packet-flow view — one dot per advertised packet out of
+                     the TX station, one burst per received packet at RX; reads
+                     EngineHub state directly and shows TX STALLED honestly -->
+                <dev.lrb.beacon.ui.PacketLinkView
+                    android:id="@+id/packetLink"
+                    android:layout_width="match_parent"
+                    android:layout_height="96dp"
                     android:layout_marginTop="@dimen/lrb_space_sm"
                     android:background="@color/lrb_chart_bg" />
                 <TextView
@@ -158,6 +215,8 @@
         <!-- ================= TRANSMITTER ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -234,6 +293,8 @@
         <!-- ================= RECEIVER ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
@@ -289,6 +350,8 @@
         <!-- ================= SESSION ================= -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.LRB.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/lrb_space_lg">
             <LinearLayout
                 android:layout_width="match_parent"
