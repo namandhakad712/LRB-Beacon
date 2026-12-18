@@ -1,5 +1,6 @@
 package dev.lrb.beacon.service
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,14 +8,17 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import dev.lrb.beacon.EngineHub
 import dev.lrb.beacon.MainActivity
 import dev.lrb.beacon.ble.AdvertiserEngine
 import dev.lrb.beacon.ble.ScannerEngine
+import dev.lrb.beacon.core.Compat
 import dev.lrb.beacon.storage.SessionStore
 import dev.lrb.beacon.telemetry.LocationEngine
 import dev.lrb.beacon.telemetry.TelemetryCollector
@@ -137,6 +141,11 @@ class BeaconForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         if (action == ACTION_STOP_ALL) {
+            // startForegroundService() contract: the service MUST answer with
+            // startForeground() even when the intent only asks to stop —
+            // v1.1.2 skipped this and tapping STOP crashed the app with
+            // RemoteServiceException on every Android version.
+            startAsForeground()
             stopEverything()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -144,7 +153,11 @@ class BeaconForegroundService : Service() {
         }
         if (action != ACTION_START_TX && action != ACTION_START_RX) {
             // system restart with a null/restored intent — nothing to resume;
-            // do not leak a foreground service that owns no experiment
+            // answer the FGS contract, then do not leak a foreground service
+            // that owns no experiment
+            startAsForeground()
+            stopEverything()
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -197,10 +210,19 @@ class BeaconForegroundService : Service() {
         return START_STICKY
     }
 
-    /** Promote to a typed foreground service. Returns false when the platform
-     *  refuses (Android 14 requires FOREGROUND_SERVICE_LOCATION to be granted
-     *  before a location-typed FGS may promote) — caller degrades cleanly. */
-    private fun startAsForeground(): Boolean = try {
+    /** Promote to a typed foreground service, walking the compat ladder
+     *  (see Compat.fgsTypeCandidates): Android 14 refuses a LOCATION-typed
+     *  promotion without the runtime location grant and refuses a
+     *  CONNECTED_DEVICE promotion without a qualifying grant — try the
+     *  fullest legal typing first, degrade step by step. Returns false only
+     *  when even an untyped promotion is refused — caller degrades cleanly. */
+    private fun startAsForeground(): Boolean {
+        val fine = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val connect = Build.VERSION.SDK_INT < 31 || ContextCompat.checkSelfPermission(
+            this, Manifest.permission.BLUETOOTH_CONNECT
+        ) == PackageManager.PERMISSION_GRANTED
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(
@@ -220,17 +242,20 @@ class BeaconForegroundService : Service() {
             .setOngoing(true)
             .setContentIntent(pi)
             .build()
-        if (Build.VERSION.SDK_INT >= 29) {
-            val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-            startForeground(NOTIF_ID, notif, types)
-        } else {
-            startForeground(NOTIF_ID, notif)
+        for (type in Compat.fgsTypeCandidates(Build.VERSION.SDK_INT, fine, connect)) {
+            try {
+                if (type != 0 && Build.VERSION.SDK_INT >= 29) {
+                    startForeground(NOTIF_ID, notif, type)
+                } else {
+                    startForeground(NOTIF_ID, notif)
+                }
+                return true
+            } catch (e: Exception) {
+                EngineHub.appendLog(
+                    "FGS promote type=$type refused (${e.javaClass.simpleName}) — trying next rung")
+            }
         }
-        true
-    } catch (e: Exception) {
-        EngineHub.appendLog("startForeground failed: ${e.javaClass.simpleName}: ${e.message}")
-        false
+        return false
     }
 
     private fun updateNotification() {

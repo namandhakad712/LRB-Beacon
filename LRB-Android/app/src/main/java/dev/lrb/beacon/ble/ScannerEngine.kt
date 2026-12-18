@@ -90,6 +90,11 @@ class ScannerEngine(
             EngineHub.appendLog("RX FAILED: bluetoothLeScanner null (adapter off / no perms)")
             return false
         }
+        val enabled = try { adapter.isEnabled } catch (_: SecurityException) { true }
+        if (!enabled) {
+            EngineHub.appendLog("RX FAILED: Bluetooth adapter is OFF — enable it in settings")
+            return false
+        }
         cfg = config
         val settings = ScanSettings.Builder()
             .setLegacy(false)

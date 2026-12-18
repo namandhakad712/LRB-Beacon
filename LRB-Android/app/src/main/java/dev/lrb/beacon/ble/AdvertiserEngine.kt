@@ -88,6 +88,14 @@ class AdvertiserEngine(
             EngineHub.appendLog("TX FAILED: no BluetoothLeAdvertiser")
             return false
         }
+        // isEnabled is CONNECT-protected on API 31+; the caller gates on the
+        // permission matrix first, and this try-guard keeps the engine itself
+        // safe on any order of calls.
+        val enabled = try { adapter.isEnabled } catch (_: SecurityException) { true }
+        if (!enabled) {
+            EngineHub.appendLog("TX FAILED: Bluetooth adapter is OFF — enable it in settings")
+            return false
+        }
         maxAdvLen = adapter.leMaximumAdvertisingDataLength
         if (!config.legacyMode) {
             if (maxAdvLen <= 0) {

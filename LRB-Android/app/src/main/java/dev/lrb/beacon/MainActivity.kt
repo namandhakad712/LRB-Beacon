@@ -3,8 +3,10 @@ package dev.lrb.beacon
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.le.AdvertisingSetParameters
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.widget.ArrayAdapter
@@ -59,6 +61,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnTplTxPhone: Button
     private lateinit var btnTplTxWin: Button
     private lateinit var btnTplRx: Button
+    private lateinit var permCheckText: TextView
+    private lateinit var pillTx: TextView
+    private lateinit var pillRx: TextView
 
     private var currentPreset: FieldPreset? = null
 
@@ -68,22 +73,17 @@ class MainActivity : AppCompatActivity() {
         "+20 dBm (research radios only)", "+10 dBm", "+1 dBm (phone default · TX_POWER_HIGH)",
         "-7 dBm", "-15 dBm", "-21 dBm")
 
-    private val neededPerms: Array<String>
-        get() {
-            val list = mutableListOf(
-                Manifest.permission.BLUETOOTH_ADVERTISE,
-                Manifest.permission.BLUETOOTH_CONNECT,
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.WAKE_LOCK
-            )
-            if (Build.VERSION.SDK_INT <= 30) {
-                list.add(Manifest.permission.BLUETOOTH)
-                list.add(Manifest.permission.BLUETOOTH_ADMIN)
-            }
-            if (Build.VERSION.SDK_INT >= 31) list.add(Manifest.permission.BLUETOOTH_SCAN)
-            if (Build.VERSION.SDK_INT >= 33) list.add(Manifest.permission.POST_NOTIFICATIONS)
-            return list.toTypedArray()
-        }
+    // Compat matrix (see core/Compat.kt) — only what THIS API level enforces
+    // at runtime. v1.1.2 demanded API-31 Bluetooth permissions on Android
+    // 10/11 where they do not exist, permanently blocking START TX/RX there,
+    // and gated the radio on POST_NOTIFICATIONS (optional) on Android 13/14.
+    private val requiredPerms: Array<String>
+        get() = dev.lrb.beacon.core.Compat
+            .requiredRuntimePermissions(Build.VERSION.SDK_INT).toTypedArray()
+
+    private val optionalPerms: Array<String>
+        get() = dev.lrb.beacon.core.Compat
+            .optionalPermissions(Build.VERSION.SDK_INT).toTypedArray()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -112,6 +112,9 @@ class MainActivity : AppCompatActivity() {
         btnTplTxPhone = findViewById(R.id.btnTplTxPhone)
         btnTplTxWin = findViewById(R.id.btnTplTxWin)
         btnTplRx = findViewById(R.id.btnTplRx)
+        permCheckText = findViewById(R.id.permCheckText)
+        pillTx = findViewById(R.id.pillTx)
+        pillRx = findViewById(R.id.pillRx)
 
         // Instant role templates: configure the design AND print the exact
         // steps for the other side — no docs required to get a link running.
@@ -201,9 +204,90 @@ class MainActivity : AppCompatActivity() {
             if (!ok) Toast.makeText(this, "no session archive yet", Toast.LENGTH_SHORT).show()
         }
 
-        ActivityCompat.requestPermissions(this, neededPerms, 42)
-        requestCapabilities()
+        requestAll()
+        refreshSelfCheck()
         observe()
+        showLastCrashIfAny()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshSelfCheck()
+        if (hasPerms() && EngineHub.capabilities.value == null) requestCapabilities()
+    }
+
+    /** Surface a crash captured on the PREVIOUS run (persisted app-side) with
+     *  one-tap copy — device-specific faults become reportable instead of
+     *  "the app just crashes". */
+    private fun showLastCrashIfAny() {
+        val txt = LrbApp.lastCrashText(this) ?: return
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Last run ended with an error")
+            .setMessage(txt.take(1200))
+            .setPositiveButton("Copy & dismiss") { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE)
+                    as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("lrb_crash", txt))
+                LrbApp.clearLastCrash(this)
+                Toast.makeText(this, "crash report copied", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Dismiss") { _, _ -> LrbApp.clearLastCrash(this) }
+            .show()
+    }
+
+    private fun requestAll() {
+        ActivityCompat.requestPermissions(this, requiredPerms + optionalPerms, 42)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        refreshSelfCheck()
+        if (hasPerms() && EngineHub.capabilities.value == null) requestCapabilities()
+        val missing = requiredPerms.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            EngineHub.appendLog("still missing: ${missing.joinToString()}")
+        }
+    }
+
+    /** The live compatibility checklist: what this OS level requires, what is
+     *  granted, what is optional. Replaces silent gating — the user always
+     *  sees exactly why a START button refuses. */
+    private fun refreshSelfCheck() {
+        val sb = StringBuilder()
+        sb.append("RUNTIME SELF-CHECK — Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n")
+        requiredPerms.forEach { p ->
+            val ok = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+            sb.append(if (ok) "[OK]      " else "[MISSING] ")
+                .append(prettyPerm(p)).append('\n')
+        }
+        optionalPerms.forEach { p ->
+            val ok = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+            sb.append(if (ok) "[OK]      " else "[OPTIONAL]").append(' ')
+                .append(prettyPerm(p)).append(" — the app runs without it\n")
+        }
+        val connectOk = Build.VERSION.SDK_INT < 31 || ContextCompat.checkSelfPermission(
+            this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        val bt = if (!connectOk) null else try { EngineHub.adapter() } catch (_: Exception) { null }
+        val btState = when {
+            !connectOk -> "unknown — grant Nearby devices first"
+            bt == null -> "unavailable on this device"
+            bt.isEnabled -> "ON"
+            else -> "OFF — enable Bluetooth"
+        }
+        sb.append("[BT]      Bluetooth adapter ").append(btState)
+        permCheckText.text = sb.toString()
+    }
+
+    private fun prettyPerm(p: String): String = when (p) {
+        Manifest.permission.BLUETOOTH_SCAN -> "Nearby devices · SCANNING (Android 12+)"
+        Manifest.permission.BLUETOOTH_ADVERTISE -> "Nearby devices · ADVERTISING (Android 12+)"
+        Manifest.permission.BLUETOOTH_CONNECT -> "Nearby devices · CONNECT (Android 12+)"
+        Manifest.permission.ACCESS_FINE_LOCATION -> "Precise location (BLE scan ≤ Android 11 · GPS payload)"
+        Manifest.permission.POST_NOTIFICATIONS -> "Notifications (Android 13+)"
+        else -> p
     }
 
     /** Quick-start templates: apply a real preset, then print the concrete
@@ -244,7 +328,8 @@ class MainActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= 31 && ContextCompat.checkSelfPermission(
                     this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT)
                 != PackageManager.PERMISSION_GRANTED) {
-                capText.text = "Bluetooth capability fingerprint pending BLUETOOTH_CONNECT grant…"
+                capText.text = "DEVICE CLASS: pending — resolves after the Nearby-devices " +
+                    "grant (the RUNTIME SELF-CHECK below shows exactly what is missing)"
                 return@launch
             }
             val bt = EngineHub.adapter()
@@ -265,7 +350,10 @@ class MainActivity : AppCompatActivity() {
                 bt.isLeCodedPhySupported
             )
             EngineHub.capabilities.value = c
+            val tier = dev.lrb.beacon.core.Compat.deviceTier(
+                c.leExtendedAdvertising, c.leCodedPhy, c.multipleAdvertisement)
             capText.text =
+                "DEVICE CLASS: $tier\n" +
                 "${c.manufacturer} ${c.model}  Android ${c.androidVersion} (API ${c.sdkInt})\n" +
                 "soc=${c.socModel ?: "?"} hw=${c.hardware}\n" +
                 "LE-ExtAdv=${c.leExtendedAdvertising}  CodedPHY=${c.leCodedPhy}  2M=${c.le2MPhy}\n" +
@@ -283,7 +371,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startTx(legacy: Boolean) {
-        if (!hasPerms()) { ActivityCompat.requestPermissions(this, neededPerms, 42); return }
+        if (!hasPerms()) { requestAll(); toastMissing(); return }
         val i = Intent(this, BeaconForegroundService::class.java)
             .setAction(BeaconForegroundService.ACTION_START_TX)
             .putExtra("legacy", legacy)
@@ -300,7 +388,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startRx() {
-        if (!hasPerms()) { ActivityCompat.requestPermissions(this, neededPerms, 42); return }
+        if (!hasPerms()) { requestAll(); toastMissing(); return }
         val scanMode = when (spinnerScanMode.selectedItemPosition) {
             0 -> android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_LATENCY
             1 -> android.bluetooth.le.ScanSettings.SCAN_MODE_LOW_POWER
@@ -320,8 +408,21 @@ class MainActivity : AppCompatActivity() {
         ContextCompat.startForegroundService(this, i)
     }
 
-    private fun hasPerms(): Boolean = neededPerms.all {
+    private fun hasPerms(): Boolean = requiredPerms.all {
         ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /** Name the blockers instead of silently refusing — every START denial
+     *  tells the user exactly which grants are still missing. */
+    private fun toastMissing() {
+        val missing = requiredPerms.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) return
+        Toast.makeText(this,
+            "grant first: " + missing.joinToString { prettyPerm(it) },
+            Toast.LENGTH_LONG).show()
+        refreshSelfCheck()
     }
 
     private fun observe() {
@@ -337,6 +438,26 @@ class MainActivity : AppCompatActivity() {
                 } else "RX:idle"
                 statsText.text = "$tx\n$rx\n${EngineHub.telemetryLine.value ?: "telemetry:—"}\n" +
                     "session=${EngineHub.sessionPath.value ?: "—"}"
+                // status pills — the honest run state, colored, glanceable
+                if (EngineHub.txRunning.value) {
+                    val stalled = EngineHub.txStalled.value
+                    pillTx.text = if (stalled) "TX STALLED — adv frozen" else
+                        "TX RUNNING · ${EngineHub.txCount.value} pkts"
+                    pillTx.backgroundTintList = ColorStateList.valueOf(getColor(
+                        if (stalled) R.color.lrb_danger else R.color.lrb_ok))
+                } else {
+                    pillTx.text = "TX IDLE"
+                    pillTx.backgroundTintList = ColorStateList.valueOf(
+                        getColor(R.color.lrb_text_faint))
+                }
+                if (EngineHub.rxRunning.value) {
+                    pillRx.text = "RX LISTENING · uniq ${EngineHub.rxCountNoDup.value}/${EngineHub.rxCount.value}"
+                    pillRx.backgroundTintList = ColorStateList.valueOf(getColor(R.color.lrb_good))
+                } else {
+                    pillRx.text = "RX IDLE"
+                    pillRx.backgroundTintList = ColorStateList.valueOf(
+                        getColor(R.color.lrb_text_faint))
+                }
                 logText.text = EngineHub.log.value.takeLast(12).joinToString("\n")
                 // live instrument
                 meter.update(EngineHub.lastRssi.value, EngineHub.lastDistanceM.value,
