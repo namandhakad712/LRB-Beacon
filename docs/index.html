@@ -163,12 +163,12 @@ figure.card{padding:10px}figure.card img{width:100%;display:block;border-radius:
   <div class="badges">
     <span class="badge">wire-format tests <b>5/5</b></span>
     <span class="badge">codec <b>byte-identical</b> Kotlin ⇄ Python</span>
-    <span class="badge">release <b>v1.2.0</b></span>
+    <span class="badge">release <b>v1.2.1</b></span>
     <span class="badge">launch smoke test <b>7/7</b></span>
     <span class="badge">references <b>47</b></span>
   </div>
   <div class="cta">
-    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.2.0">Download APK · Ground Station · Paper</a>
+    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.2.1">Download APK · Ground Station · Paper</a>
     <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon">GitHub repository</a>
     <a class="btn" href="#paper">Research paper ↓</a>
     <a class="btn" href="guide.html">Field guide</a>
@@ -446,18 +446,23 @@ figure.card{padding:10px}figure.card img{width:100%;display:block;border-radius:
   <p class="kicker">09 · get it running</p>
   <h2>Download & run</h2>
   <div class="card" style="margin:14px 0;border-left:3px solid var(--danger)">
-    <h4>What's new — v1.2.0 · December 18, 2026 (built from YOUR field logs — the transmitter fix)</h4>
-    <p><b>The beacon now sends a fresh packet every interval.</b> Dissection of the three field
-    archives (Tecno Spark 6 Go KE5k, Redmi 11 Prime 5G, Dell Inspiron 3511) proved every received
-    frame carried <code>seq=0</code> — one real packet per session, the controller rebroadcast the
-    stale first frame, receivers duplicate-filtered it. Root cause: the advertising-set handle was
-    never stored, so every update after the first collided with itself and the engine stopped.
-    Fixed — seq advances, GPS/battery rotate live. The Windows station's header-only archive got
-    the same treatment: the manifest is now written on every path with a <code>scan_error</code>
-    reason, and both instruments state "NO PACKETS — sender off / out of range / wrong PHY" in
-    plain words instead of sitting silent. Both UIs de-cluttered: FIELD GUIDE + ADVANCED ▼
-    toggles on the phone, HOW-TO-USE + SHOW ADVANCED + big START/STOP on Windows, README rewritten
-    plain-English. Manifests now carry the real app version and the config that actually ran.</p>
+    <h4>What's new — v1.2.1 · December 19, 2026 (the crash fix + the honest PHY-reach matrix)</h4>
+    <p><b>Fixed the crash you sent us, and the app now tells the truth about what each preset
+    can reach.</b> The Tecno KE5k crash (<code>AbstractMethodError: LocationListener.onProviderDisabled</code>)
+    was a Kotlin SAM lambda implementing only <code>onLocationChanged</code> — those other members
+    became default methods only in API 30 stubs, so any GPS-provider change crashed Android 8-10.
+    The 2026-12-19 logs also proved the reach matrix: the Redmi's 728 advertisements showed
+    <code>seq 0→199</code> (the v1.2.0 transmitter fix <b>verified working in the field</b>), the
+    Tecno received <b>12/12 unique on LE 1M and zero on coded</b> — because ordinary phones only
+    receive primary-1M advertisements (<code>isLeCodedPhySupported()</code> is a capability bit,
+    not reception reality — the same MT6762 SoC fails Long-Range reception in OpenDroneID's
+    tested-phone data). And Windows receives only the legacy ≤31 B advertisement (extended is
+    opt-in on the watcher and unreliable on Intel radios). So every preset now carries a REACH
+    label — PHONE2PHONE / WINLEGACY / RESEARCH — the phone→phone template defaults to the
+    field-verified LE-1M walk preset, START TX warns in plain words when you pick a research PHY,
+    and a new <code>PresetReachTest</code> locks the matrix into the build. Also fixed: an
+    unguarded <code>adapter.isEnabled</code> crash path (Android 12+) and the unbounded receiver
+    dedup map.</p>
   </div>
   <div class="grid g3">
     <div class="card"><h4>Android app — v1.2.0</h4><p><code>LRB-Beacon-debug.apk</code> (versionCode 6) —
@@ -477,11 +482,11 @@ figure.card{padding:10px}figure.card img{width:100%;display:block;border-radius:
       references (R1–R47), 7 computed figures. Bundled on the release page and readable above.</p></div>
   </div>
   <div class="cta" style="justify-content:flex-start">
-    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.2.0">Release v1.2.0</a>
+    <a class="btn primary" href="https://github.com/namandhakad712/LRB-Beacon/releases/tag/v1.2.1">Release v1.2.1</a>
     <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/tree/main/docs">Read the docs</a>
     <a class="btn" href="https://github.com/namandhakad712/LRB-Beacon/blob/main/README_LRB.md">Verified key facts & limitations</a>
   </div>
-  <p class="mono" style="font-size:.78rem;color:var(--muted)">SHA-256 · apk cf4fd24c…367ddbf · pyz a3cb3422…4d4b5b8c · paper on the release page
+  <p class="mono" style="font-size:.78rem;color:var(--muted)">SHA-256 · apk b4c9c488…ee444f74 · pyz b857ad0c…05196309 · paper on the release page
   </div>
 </section>
 
