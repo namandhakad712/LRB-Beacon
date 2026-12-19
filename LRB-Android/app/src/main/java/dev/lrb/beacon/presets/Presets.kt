@@ -33,7 +33,13 @@ data class FieldPreset(
     val pl0Db: Double,
     val pathLossN: Double,
     val message: String,
-    val rationale: String
+    val rationale: String,
+    /** Honest reception expectation, from field evidence + platform docs:
+     * PHONE2PHONE = received on ordinary Android phones (1M primary PHY);
+     * WINLEGACY = Windows radios receive only the legacy ≤31B advertisement;
+     * RESEARCH = coded-PHY range legs — sent, but reception requires a coded-
+     *   capable receiver (most phones claim the flag but never receive it). */
+    val reach: String = "PHONE2PHONE"
 )
 
 object Presets {
@@ -51,7 +57,8 @@ object Presets {
             "Free-space-like prior (n=2.0). Coded PHY carries the Core 6.1 " +
             "sensitivity advantage (−82 vs −70 dBm spec floor; −103 vs −96 dBm " +
             "silicon). 1 s interval balances PRR statistics against ≈0.6% duty " +
-            "cycle for the 79 B frame at S=8."
+            "cycle for the 79 B frame at S=8.",
+            "RESEARCH"
         ),
         FieldPreset(
             "urban", "Urban Canyon (NLOS)",
@@ -60,7 +67,8 @@ object Presets {
             "LRB URBAN",
             "Urban microcell path-loss prior (n=3.2, PL0 65 dB) reflecting " +
             "reflection/clutter losses; 500 ms interval doubles samples per " +
-            "leg to keep the Wilson CI tight at short ranges."
+            "leg to keep the Wilson CI tight at short ranges.",
+            "RESEARCH"
         ),
         FieldPreset(
             "forest", "Forest / Foliage (canopy)",
@@ -70,7 +78,8 @@ object Presets {
             "Foliage prior (n=3.5, PL0 70 dB): 2.4 GHz canopy loss is highly " +
             "variable with moisture — this leg exists to MEASURE it, the prior " +
             "is only the starting point. Coded S=8 FEC matters most where " +
-            "multipath from trunks corrupts uncoded packets."
+            "multipath from trunks corrupts uncoded packets.",
+            "RESEARCH"
         ),
         FieldPreset(
             "indoor", "Indoor Multi-Wall (NLOS)",
@@ -79,7 +88,8 @@ object Presets {
             "LRB INDOOR",
             "Multi-wall prior (n=4.0, PL0 75 dB). 300 ms interval keeps the " +
             "seq-gap loss metric resolvable across wall crossings; expect " +
-            "high per-wall attenuation steps in the RSSI trace."
+            "high per-wall attenuation steps in the RSSI trace.",
+            "RESEARCH"
         ),
         FieldPreset(
             "walk", "Walk-Away Range Test (LE 1M)",
@@ -88,7 +98,8 @@ object Presets {
             "WALK TEST",
             "LE 1M baseline at the 100 ms minimum interval maximizes samples " +
             "per minute for the path-loss regression; expect a detection edge " +
-            "in the tens of meters near ground (silicon floor −96 dBm @ 1M)."
+            "in the tens of meters near ground (silicon floor −96 dBm @ 1M).",
+            "PHONE2PHONE"
         ),
         FieldPreset(
             "sos", "SOS Endurance (stranded profile)",
@@ -98,16 +109,22 @@ object Presets {
             "10 s interval → ≈0.04–0.06 % duty depending on payload length " +
             "(≈5 µAh/h worst case) — the fuel-gauge leg " +
             "that measures the paper's reserve-runtime claim. LOW_POWER scan " +
-            "on the receiver side models the passerby phone."
+            "on the receiver side models the passerby phone.",
+            "RESEARCH"
         ),
         FieldPreset(
             "laptop", "Laptop Ground-Station Link",
-            "Phone RX ↔ Windows publisher (uncoded LE 1M only).",
+            "Phone TX → Windows ground station (legacy advertisement — the " +
+            "only form stock Windows radios reliably receive).",
             PHY_1M, 1000, TX_DEFAULT, LrbPayload.MODE_ANNOUNCE, 2, 60.0, 2.6,
             "WIN LINK",
-            "Windows ≤23H2 has no public Coded-PHY advertising API — the " +
-            "publisher transmits uncoded LE 1M. RX set to 1M-only scan so " +
-            "logs carry a clean claimed-vs-actual PHY record."
+            "Windows ≤23H2 has no public Coded-PHY scan API, and extended " +
+            "advertising is opt-in on the watcher side (AllowExtendedAdver" +
+            "tisements) plus unreliable on Intel radios — the guaranteed path " +
+            "is the LEGACY 31-byte advertisement. This preset therefore runs " +
+            "LEGACY TX; the full 45 B payload drops to the legacy subset " +
+            "(id, seq, batt, PHY, mode, GPS, interval).",
+            "WINLEGACY"
         )
     )
 

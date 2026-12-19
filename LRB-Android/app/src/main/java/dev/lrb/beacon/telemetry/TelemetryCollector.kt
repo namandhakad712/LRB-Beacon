@@ -97,7 +97,11 @@ class TelemetryCollector(private val context: Context, private val store: Sessio
             caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         } else false
 
-        val btOn = EngineHub.adapter()?.isEnabled == true
+        // isEnabled is CONNECT-protected on API 31+; unguarded it crashes the
+        // telemetry coroutine (SecurityException) when "Nearby devices" is
+        // revoked mid-session (audit finding #1, 2026-12-19). The engines
+        // already wrap their identical calls; this one was missed.
+        val btOn = try { EngineHub.adapter()?.isEnabled == true } catch (_: SecurityException) { false }
 
         val pss = try { Debug.getPss().toDouble() } catch (_: Exception) { null }
 

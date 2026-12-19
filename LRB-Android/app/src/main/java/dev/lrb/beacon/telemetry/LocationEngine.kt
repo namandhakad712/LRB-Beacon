@@ -43,7 +43,20 @@ class LocationEngine(private val context: Context) {
     private var registeredNmea = false
     private var registeredLoc = false
 
-    private val locListener = LocationListener { l -> lastLoc.set(l) }
+    // Full interface implementation — NOT the SAM-lambda form. The SAM lambda
+    // `LocationListener { l -> ... }` compiles to a class that implements only
+    // onLocationChanged; onProviderEnabled/onProviderDisabled/onStatusChanged
+    // only gained default bodies in API 30 stubs, so on Android 8-9.x/10
+    // (API 26-29 — the Tecno KE5k field device) the framework's
+    // ListenerTransport reflects onProviderDisabled(String) and hits an
+    // ABSTRACT method -> java.lang.AbstractMethodError crash (field evidence
+    // 2026-12-19 09:42:06, Tecno KE5k, GPS provider state change mid-session).
+    private val locListener = object : LocationListener {
+        override fun onLocationChanged(l: Location) { lastLoc.set(l) }
+        override fun onProviderEnabled(provider: String) {}
+        override fun onProviderDisabled(provider: String) {}
+        override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+    }
 
     private val gnssCallback = object : GnssStatus.Callback() {
         override fun onSatelliteStatusChanged(status: GnssStatus) {

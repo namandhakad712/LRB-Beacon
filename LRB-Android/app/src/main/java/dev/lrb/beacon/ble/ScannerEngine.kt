@@ -131,6 +131,16 @@ class ScannerEngine(
 
         val dedupKey = "${frame.deviceId}:${frame.seq}"
         val isDup = seenDedup.putIfAbsent(dedupKey, unixMs) != null
+        // Bound the dedup map (audit finding #2, 2026-12-19): unfiltered,
+        // it grows by one entry per received packet for the whole session —
+        // hours of 10 pkt/s traffic = O(10^5) stale keys. Anything older than
+        // 10 minutes can never be a meaningful "duplicate" again (seq wraps
+        // 16-bit in ~109 min at 10 pkt/s, and retransmissions arrive within
+        // seconds), so purge entries past that age every 4096 insertions.
+        if ((seenDedup.size and 4095) == 4095) {
+            val cutoff = unixMs - 600_000L
+            seenDedup.entries.removeIf { it.value < cutoff }
+        }
 
         // --- per-sender accounting -------------------------------------------
         val st = senders.getOrPut(frame.deviceId) { SenderStats().apply { firstSeenUnixMs = unixMs } }

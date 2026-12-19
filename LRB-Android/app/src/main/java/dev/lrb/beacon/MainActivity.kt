@@ -133,26 +133,33 @@ class MainActivity : AppCompatActivity() {
 
         // Instant role templates: configure the design AND print the exact
         // steps for the other side — no docs required to get a link running.
+        // v1.2.1: the phone→phone template now applies the LE-1M walk preset —
+        // the form VERIFIED working on the Tecno↔Redmi field pair (2026-12-19:
+        // 12/12 unique packets received). The coded-S8 urban preset stays
+        // selectable as a research leg, but is not the default link.
         btnTplTxPhone.setOnClickListener {
-            applyTemplate("urban",
+            applyTemplate("walk",
                 "SENDER STEPS — phone to phone:  (1) this phone: TRANSMITTER card " +
-                "below → START TX · EXTENDED (coded S8).  (2) other phone: open LRB " +
-                "→ tap RECEIVE · THIS PHONE LISTENS → START RX · DUAL-PHY. " +
-                "Both phones log every packet; meter + chart show link health live.")
+                "below → START TX (LE 1M — the PHY ordinary phones actually receive). " +
+                "(2) other phone: open LRB → tap RECEIVE · THIS PHONE LISTENS → START RX. " +
+                "Both phones log every packet; meter + chart show link health live. " +
+                "SEQ in the receiver log must count up — that is your proof the link works.")
         }
         btnTplTxWin.setOnClickListener {
             applyTemplate("laptop",
                 "SENDER STEPS — phone to Windows:  (1) this phone: TRANSMITTER card " +
-                "below → START TX · LEGACY 1M (guaranteed visible to Windows radios). " +
-                "(2) laptop: run LRB-GroundStation.pyz → START SCAN — live RSSI trace, " +
-                "packet log, SHA-256 manifest on stop.")
+                "below → START TX — press LEGACY (older radios): the 31-byte legacy " +
+                "advertisement is the ONLY form a stock Windows radio reliably " +
+                "receives (extended advertising is opt-in there and spotty on Intel). " +
+                "(2) laptop: run LRB-GroundStation.pyz → ▶ START SCAN — packets must " +
+                "appear within seconds; the station states the reason in plain words if not.")
         }
         btnTplRx.setOnClickListener {
-            applyTemplate("open_sky",
+            applyTemplate("walk",
                 "RECEIVER STEPS — this phone listens:  (1) RECEIVER card below → " +
-                "START RX · DUAL-PHY.  (2) beacon side: another phone via SEND, or " +
-                "the Windows publisher (python windows_advertiser.py). Meter + chart " +
-                "update live; SHARE ZIP exports the session with its manifest.")
+                "START RX · LISTEN.  (2) beacon side: another phone via SEND (LE 1M), or " +
+                "the Windows publisher (python windows_advertiser.py — legacy 1M). " +
+                "Meter + chart update live; SHARE ZIP exports the session with its manifest.")
         }
 
         val dropdown = android.R.layout.simple_spinner_dropdown_item
@@ -332,7 +339,15 @@ class MainActivity : AppCompatActivity() {
         editPl0.setText(p.pl0Db.toString())
         editN.setText(p.pathLossN.toString())
         editMessage.setText(p.message)
-        presetInfo.text = "SCENARIO: ${p.scenario}\n\n${p.rationale}"
+        // Honest reach label — the capability flags alone cannot tell the
+        // user this (field evidence 2026-12-19: coded-PHY presets produced
+        // 0 receptions on the MT6762 phone; 1M produced 12/12 unique).
+        val reachLine = when (p.reach) {
+            "PHONE2PHONE" -> "REACH: works phone↔phone (LE 1M) — verified field 2026-12-19."
+            "WINLEGACY" -> "REACH: phone→Windows — use the LEGACY TX button; stock Windows radios receive only the legacy advertisement."
+            else -> "REACH: research leg — coded PHY is SENT, but most phones claim the capability yet never receive it; pair with a coded-capable receiver/sniffer."
+        }
+        presetInfo.text = "SCENARIO: ${p.scenario}\n\n${p.rationale}\n\n$reachLine"
         val running = EngineHub.txRunning.value || EngineHub.rxRunning.value
         Toast.makeText(this,
             if (running) "preset applied — restart TX/RX to take effect" else "preset applied: ${p.name}",
@@ -390,6 +405,31 @@ class MainActivity : AppCompatActivity() {
 
     private fun startTx(legacy: Boolean) {
         if (!hasPerms()) { requestAll(); toastMissing(); return }
+        // Honest PHY gate (v1.2.1): Android scanners receive beacons reliably
+        // only with primary PHY = 1M; isLeCodedPhySupported()==true is a
+        // capability BIT, not reception reality (MT6762-class: claims it,
+        // never receives; field 2026-12-19 = 0 receptions on coded, 12/12
+        // on 1M). Windows radios: only the legacy advertisement arrives.
+        // Say it BEFORE the user burns a session, not after.
+        if (!legacy) {
+            val phy = phySpinnerToPhy(spinnerPhy.selectedItemPosition)
+            if (phy != dev.lrb.beacon.core.LrbPayload.PHY_LE_1M) {
+                Toast.makeText(this,
+                    "Coded PHY is a RESEARCH leg: most phones (incl. MT6762) never " +
+                    "receive it — use LE 1M for working links. Starting anyway, " +
+                    "logged as requested-phy=${phy}.",
+                    Toast.LENGTH_LONG).show()
+                EngineHub.appendLog(
+                    "preset note: coded PHY requested — reception on ordinary " +
+                    "phones is NOT expected (see preset reach line)")
+            } else if (currentPreset?.reach == "WINLEGACY") {
+                Toast.makeText(this,
+                    "This preset targets WINDOWS — press LEGACY (older radios) " +
+                    "instead: stock Windows receives only the 31-byte legacy " +
+                    "advertisement.",
+                    Toast.LENGTH_LONG).show()
+            }
+        }
         val i = Intent(this, BeaconForegroundService::class.java)
             .setAction(BeaconForegroundService.ACTION_START_TX)
             .putExtra("legacy", legacy)
