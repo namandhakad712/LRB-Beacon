@@ -56,6 +56,16 @@ class AdvertiserEngine(
     private val running = AtomicBoolean(false)
     private var reportedTxDbm: Int? = null
     private var maxAdvLen = 0
+    /** v1.2.2: set true once onAdvertisingSetStarted(SUCCESS); the manifest's
+     *  config_tx carries tx_started so an archive can never again show
+     *  "legacy=true, zero rows" without recording that the radio refused
+     *  (field evidence 2026-12-24, Redmi run at 17:49-17:51). */
+    private var lastStartOk = false
+    /** v1.2.2: one eager retry. The first startAdvertisingSet after a stop can
+     *  race the stack's cleanup (INTERNAL_ERROR / too-many-advertisers
+     *  while the previous set is still tearing down) — one delayed retry
+     *  converts a "TX start rejected" dead session into a working one. */
+    private var retriedOnce = false
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val callback = object : AdvertisingSetCallback() {
@@ -68,11 +78,29 @@ class AdvertiserEngine(
             // Tecno KE5k + Redmi 11 Prime): seq frozen at 0 in all received
             // frames, controller rebroadcast the stale first frame, receiver
             // duplicate-filtered it — one real packet per session.
-            if (set != null && status == ADVERTISE_SUCCESS) advertisingSet = set
+            if (set != null && status == ADVERTISE_SUCCESS) {
+                advertisingSet = set
+                lastStartOk = true
+                retriedOnce = false
+            }
             EngineHub.appendLog(
                 "adv set started: status=$status txPower=${txPower}dBm " + statusName(status)
             )
             if (status != ADVERTISE_SUCCESS) {
+                if (!retriedOnce && running.get()) {
+                    retriedOnce = true
+                    EngineHub.appendLog(
+                        "TX start failed (${statusName(status)}) — retrying ONCE in 1500 ms " +
+                        "(stack teardown race); if the retry also fails the engine stops cleanly"
+                    )
+                    mainHandler.postDelayed({
+                        if (running.get() && advertisingSet == null) {
+                            EngineHub.appendLog("TX retry: re-calling startAdvertisingSet")
+                            emit()
+                        }
+                    }, 1500)
+                    return
+                }
                 EngineHub.txStalled.value = true
                 EngineHub.appendLog(
                     "TX ENGINE FAILED TO START (${statusName(status)}) — see the capability card above; " +

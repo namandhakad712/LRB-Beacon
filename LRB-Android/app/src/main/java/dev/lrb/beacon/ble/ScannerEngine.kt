@@ -58,6 +58,10 @@ class ScannerEngine(
         var lastMode = -1
         var lastMessage: String? = null
         var lastIntervalMs = 0
+        /** Wall clock of the current TX run for this sender (v1.2.2 restart
+         *  detection); run stats (missed) count within a run, not across
+         *  restarts. */
+        var runStartUnixMs = 0L
     }
 
     private val running = AtomicBoolean(false)
@@ -129,6 +133,39 @@ class ScannerEngine(
         val fix = location.latest()
         val batt = telemetry.latest()
 
+        // --- TX-restart detection (v1.2.2) -----------------------------------
+        // Field evidence 2026-12-24: 194 of 412 RX rows were false "dups" and
+        // the lost-packet count was garbage, because the sender resets seq to
+        // 0 on every START press while the dedup key was devId:seq — a second
+        // run's fresh frames collided with run 1's keys. There is no room for
+        // a run-epoch in the 27-byte legacy frame (31-byte PDU is exactly
+        // full), so restarts are detected from seq motion instead. Seq is
+        // monotone within a run, so:
+        //   forward distance (cur-last)&0xFFFF <= 32768  -> same run (loss or
+        //     the 65535->0 wrap-adjacent step), never a restart;
+        //   backward motion outside the wrap zone (last>0xF000 && cur<0x1000)
+        //     -> a fresh TX run: clear that sender's dedup keys (its seq
+        //     values are about to be re-sent as FRESH frames), re-open the
+        //     run stats. Backward steps <= 16 are tolerated as controller
+        //     repeats of the last frame (dup logic keeps them).
+        val st = senders.getOrPut(frame.deviceId) { SenderStats().apply { firstSeenUnixMs = unixMs } }
+        val fwdDist = (frame.seq - st.lastSeq) and 0xFFFF
+        val restarted = st.lastSeq >= 0 && frame.seq != st.lastSeq &&
+            fwdDist > 32768 &&
+            !(st.lastSeq > 0xF000 && frame.seq < 0x1000) &&
+            ((st.lastSeq - frame.seq) and 0xFFFF) > 16
+        if (restarted) {
+            val prefix = "${frame.deviceId}:"
+            seenDedup.keys.removeIf { it.startsWith(prefix) }
+            st.runStartUnixMs = unixMs
+            st.missed = 0
+            EngineHub.appendLog(
+                "TX restart detected for ${frame.deviceId} " +
+                "(seq dropped ${st.lastSeq}→${frame.seq}) — dedup window and run " +
+                "stats reset for this sender")
+            st.lastSeq = -1
+        }
+
         val dedupKey = "${frame.deviceId}:${frame.seq}"
         val isDup = seenDedup.putIfAbsent(dedupKey, unixMs) != null
         // Bound the dedup map (audit finding #2, 2026-12-19): unfiltered,
@@ -143,7 +180,6 @@ class ScannerEngine(
         }
 
         // --- per-sender accounting -------------------------------------------
-        val st = senders.getOrPut(frame.deviceId) { SenderStats().apply { firstSeenUnixMs = unixMs } }
         if (frame.seq != ((st.lastSeq + 1) and 0xFFFF) && st.lastSeq >= 0 && !isDup) {
             st.missed += gap(st.lastSeq, frame.seq)
         }

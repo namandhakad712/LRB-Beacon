@@ -85,6 +85,23 @@ class SessionStore(private val context: Context) {
 
     /** Write manifest.json + zip archive; returns the zip file. */
     fun finalizeAndZip(manifestExtras: JSONObject): File {
+        // v1.2.2: the engine log rides in the archive. Field evidence
+        // 2026-12-24 (PHONE-1, Redmi): manifest said legacy=true yet zero
+        // legacy adv rows existed — the actual failure reason ("TX start
+        // rejected", per-tick exception, status code) went to the in-app
+        // log stream, which was never exported. Every such session became
+        // undiagnosable from the archive alone. The engine log IS experiment
+        // data: it is the only place the radio's refusal is recorded.
+        try {
+            File(dir, "engine_log.csv").bufferedWriter().use { w ->
+                w.write("elapsed_s,event\n")
+                EngineHub.log.value.forEach { line ->
+                    val elapsed = line.substringBefore("  ", "0").trim()
+                    val event = line.substringAfter("  ", line).replace("\"", "'")
+                    w.write("$elapsed,\"$event\"\n")
+                }
+            }
+        } catch (_: Exception) {}
         val manifest = buildManifest(manifestExtras)
         File(dir, "manifest.json").writeText(manifest.toString(2))
         val zip = File(dir.parentFile, dir.name + ".zip")

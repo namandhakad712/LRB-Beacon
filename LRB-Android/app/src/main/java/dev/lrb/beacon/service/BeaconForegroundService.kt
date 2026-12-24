@@ -192,14 +192,19 @@ class BeaconForegroundService : Service() {
                 // ACTUAL runtime config — persisted for the manifest so the
                 // archive can never again claim parameters that never ran
                 // (field log 2026-12-18: "interval_ms=200" while the radio
-                // actually ran the 1000 ms legacy fallback).
+                // actually ran the 1000 ms legacy fallback). v1.2.2 adds
+                // tx_started: engine.start()'s synchronous verdict, so an
+                // archive with zero adv rows also states WHY (field log
+                // 2026-12-24: legacy=true, 113 s, zero rows, no reason
+                // recorded anywhere in the zip).
+                val ok = advertiser?.start(adapter, cfg) ?: false
                 EngineHub.txActualConfig.value = org.json.JSONObject()
                     .put("legacy", cfg.legacyMode)
                     .put("phy_idx", cfg.phy)
                     .put("tx_dbm", cfg.txDbm)
                     .put("interval_ms", cfg.intervalMs)
                     .put("mode", cfg.mode)
-                val ok = advertiser?.start(adapter, cfg) ?: false
+                    .put("tx_started", ok)
                 EngineHub.txRunning.value = ok
                 EngineHub.appendLog(if (ok) "TX config $cfg" else "TX start rejected")
             }
